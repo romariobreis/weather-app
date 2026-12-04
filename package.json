@@ -1,0 +1,14 @@
+{
+  "name": "weather-app",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev:api": "corepack pnpm --dir apps/api dev",
+    "dev:web": "corepack pnpm --dir apps/web dev",
+    "build": "corepack pnpm --dir apps/api build && corepack pnpm --dir apps/web build",
+    "lint": "corepack pnpm --dir apps/api lint && corepack pnpm --dir apps/web lint",
+    "typecheck": "corepack pnpm --dir apps/api typecheck && corepack pnpm --dir apps/web typecheck",
+    "test": "corepack pnpm --dir apps/api test"
+  }
+}

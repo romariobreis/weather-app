@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+apps/*/.env
+apps/*/.env.local
+
+# Logs & caches
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.turbo/
+.eslintcache
+*.tsbuildinfo
+
+# Coverage
+coverage/
+
+# OS & editor
+.DS_Store
+Thumbs.db
