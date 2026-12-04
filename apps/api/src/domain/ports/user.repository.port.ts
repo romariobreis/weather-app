@@ -12,5 +12,7 @@ export interface CreateUserInput {
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
+  findByGoogleId(googleId: string): Promise<User | null>;
   create(input: CreateUserInput): Promise<User>;
+  linkGoogleId(userId: string, googleId: string): Promise<User>;
 }

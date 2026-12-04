@@ -42,3 +42,9 @@ export class UserNotFoundError extends DomainError {
     super('User not found');
   }
 }
+
+export class GoogleOAuthError extends DomainError {
+  constructor(message = 'Google OAuth authentication failed') {
+    super(message);
+  }
+}

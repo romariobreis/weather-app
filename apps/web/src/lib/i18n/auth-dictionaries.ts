@@ -39,9 +39,12 @@ export interface AuthDictionary {
     forgotPassword: string;
     submit: string;
     submitting: string;
+    orContinueWith: string;
+    continueWithGoogle: string;
     noAccount: string;
     createAccountLink: string;
     invalidCredentialsError: string;
+    oauthFailedError: string;
     genericError: string;
   };
   dashboard: {
@@ -100,9 +103,13 @@ const ptBR: AuthDictionary = {
     forgotPassword: 'Esqueci minha senha',
     submit: 'Entrar',
     submitting: 'Entrando...',
+    orContinueWith: 'ou continue com',
+    continueWithGoogle: 'Continuar com Google',
     noAccount: 'Ainda não tem conta?',
     createAccountLink: 'Criar conta gratuita',
     invalidCredentialsError: 'E-mail ou senha inválidos.',
+    oauthFailedError:
+      'Não foi possível entrar com o Google. Tente novamente.',
     genericError: 'Não foi possível entrar. Tente novamente.',
   },
   dashboard: {
@@ -162,9 +169,12 @@ const en: AuthDictionary = {
     forgotPassword: 'Forgot password?',
     submit: 'Sign in',
     submitting: 'Signing in...',
+    orContinueWith: 'or continue with',
+    continueWithGoogle: 'Continue with Google',
     noAccount: 'New to Weather App?',
     createAccountLink: 'Create free account',
     invalidCredentialsError: 'Invalid email or password.',
+    oauthFailedError: 'Could not sign in with Google. Please try again.',
     genericError: 'Could not sign in. Please try again.',
   },
   dashboard: {
