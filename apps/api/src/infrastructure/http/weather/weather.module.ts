@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GetWeatherForLocationUseCase } from '../../../application/use-cases/get-weather-for-location.use-case';
+import { RecordSearchEntryUseCase } from '../../../application/use-cases/record-search-entry.use-case';
 import { SearchLocationsUseCase } from '../../../application/use-cases/search-locations.use-case';
 import {
   LOCATION_REPOSITORY_PORT,
@@ -21,10 +22,11 @@ import { PrismaLocationRepository } from '../../persistence/prisma/prisma-locati
 import { InMemoryWeatherCacheAdapter } from '../../weather/in-memory-weather-cache.adapter';
 import { OpenWeatherMapAdapter } from '../../weather/open-weather-map.adapter';
 import { AuthModule } from '../auth/auth.module';
+import { HistoryModule } from '../history/history.module';
 import { WeatherController } from './weather.controller';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, HistoryModule],
   controllers: [WeatherController],
   providers: [
     {
@@ -52,18 +54,21 @@ import { WeatherController } from './weather.controller';
         locationRepository: LocationRepository,
         weatherProvider: WeatherProvider,
         weatherCache: WeatherCache,
+        recordSearchEntryUseCase: RecordSearchEntryUseCase,
       ): GetWeatherForLocationUseCase =>
         new GetWeatherForLocationUseCase(
           userRepository,
           locationRepository,
           weatherProvider,
           weatherCache,
+          recordSearchEntryUseCase,
         ),
       inject: [
         USER_REPOSITORY_PORT,
         LOCATION_REPOSITORY_PORT,
         WEATHER_PROVIDER_PORT,
         WEATHER_CACHE_PORT,
+        RecordSearchEntryUseCase,
       ],
     },
   ],

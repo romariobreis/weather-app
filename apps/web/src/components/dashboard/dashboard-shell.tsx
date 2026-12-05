@@ -7,6 +7,7 @@ import { CloudSun, Loader2, LogOut, User as UserIcon } from 'lucide-react';
 import { EmptyWeatherState } from '@/components/dashboard/empty-weather-state';
 import { LocationSearchBar } from '@/components/dashboard/location-search-bar';
 import { PreferenceControls } from '@/components/dashboard/preference-controls';
+import { RecentSearchesPanel } from '@/components/dashboard/recent-searches-panel';
 import { WeatherPanel } from '@/components/dashboard/weather-panel';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,9 +18,16 @@ import {
   updateUserPreferences,
 } from '@/lib/auth-client';
 import {
+  clearSearchHistory,
+  deleteSearchEntry,
+  fetchSearchHistory,
+  type SearchEntryItem,
+} from '@/lib/history-client';
+import {
   type AuthDictionary,
   getAuthDictionary,
 } from '@/lib/i18n/auth-dictionaries';
+import { getHistoryDictionary } from '@/lib/i18n/history-dictionaries';
 import { getWeatherDictionary } from '@/lib/i18n/weather-dictionaries';
 import {
   applyThemePreference,
@@ -57,9 +65,24 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const [isLocating, setIsLocating] = React.useState(false);
   const [weatherError, setWeatherError] = React.useState<string | null>(null);
 
+  const [historyEntries, setHistoryEntries] = React.useState<SearchEntryItem[]>(
+    [],
+  );
+  const [isLoadingHistory, setIsLoadingHistory] = React.useState(true);
+  const [isClearingHistory, setIsClearingHistory] = React.useState(false);
+  const [deletingHistoryId, setDeletingHistoryId] = React.useState<
+    string | null
+  >(null);
+  const [historyError, setHistoryError] = React.useState<string | null>(null);
+  const hasInitiatedWeatherRef = React.useRef(false);
+
   const activeLocale = user ? userLanguageToLocale(user.language) : 'pt-BR';
   const weatherDict = React.useMemo(
     () => getWeatherDictionary(activeLocale),
+    [activeLocale],
+  );
+  const historyDict = React.useMemo(
+    () => getHistoryDictionary(activeLocale),
     [activeLocale],
   );
 
@@ -98,8 +121,30 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     };
   }, [router]);
 
+  const refreshHistory = React.useCallback(async () => {
+    try {
+      const result = await fetchSearchHistory();
+      if (!result.ok || !result.data) {
+        if (result.status === 401) {
+          handleSessionExpired();
+          return null;
+        }
+        setHistoryError(historyDict.loadError);
+        return null;
+      }
+
+      setHistoryError(null);
+      setHistoryEntries(result.data.entries);
+      return result.data.entries;
+    } catch {
+      setHistoryError(historyDict.loadError);
+      return null;
+    }
+  }, [handleSessionExpired, historyDict.loadError]);
+
   const loadWeather = React.useCallback(
     async (params: FetchWeatherParams) => {
+      hasInitiatedWeatherRef.current = true;
       setWeatherError(null);
       setIsLoadingWeather(true);
       setLastLookup(params);
@@ -116,14 +161,139 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
         }
 
         setWeatherData(result.data);
+        if (params.source === 'search') {
+          void refreshHistory();
+        }
       } catch {
         setWeatherError(weatherDict.weatherLoadError);
       } finally {
         setIsLoadingWeather(false);
       }
     },
-    [handleSessionExpired, weatherDict.weatherLoadError],
+    [handleSessionExpired, refreshHistory, weatherDict.weatherLoadError],
   );
+
+  React.useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let active = true;
+
+    async function loadInitialHistory() {
+      setIsLoadingHistory(true);
+      try {
+        const result = await fetchSearchHistory();
+        if (!active) {
+          return;
+        }
+        if (!result.ok || !result.data) {
+          if (result.status === 401) {
+            handleSessionExpired();
+            return;
+          }
+          setHistoryError(historyDict.loadError);
+          return;
+        }
+
+        setHistoryError(null);
+        setHistoryEntries(result.data.entries);
+
+        if (
+          !hasInitiatedWeatherRef.current &&
+          result.data.entries.length > 0
+        ) {
+          const latest = result.data.entries[0].location;
+          void loadWeather({
+            lat: latest.lat,
+            lon: latest.lon,
+            source: 'favorite',
+            name: latest.name,
+            state: latest.state,
+            country: latest.country,
+          });
+        }
+      } catch {
+        if (active) {
+          setHistoryError(historyDict.loadError);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingHistory(false);
+        }
+      }
+    }
+
+    void loadInitialHistory();
+    return () => {
+      active = false;
+    };
+    // Run once when the authenticated user session becomes available
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  function handleSelectHistoryEntry(entry: SearchEntryItem) {
+    void loadWeather({
+      lat: entry.location.lat,
+      lon: entry.location.lon,
+      source: 'search',
+      name: entry.location.name,
+      state: entry.location.state,
+      country: entry.location.country,
+    });
+  }
+
+  async function handleDeleteHistoryEntry(entryId: string) {
+    if (deletingHistoryId || isClearingHistory) {
+      return;
+    }
+
+    setHistoryError(null);
+    setDeletingHistoryId(entryId);
+    try {
+      const result = await deleteSearchEntry(entryId);
+      if (!result.ok) {
+        if (result.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        setHistoryError(historyDict.updateError);
+        return;
+      }
+
+      setHistoryEntries((prev) => prev.filter((item) => item.id !== entryId));
+    } catch {
+      setHistoryError(historyDict.updateError);
+    } finally {
+      setDeletingHistoryId(null);
+    }
+  }
+
+  async function handleClearHistory() {
+    if (isClearingHistory || historyEntries.length === 0) {
+      return;
+    }
+
+    setHistoryError(null);
+    setIsClearingHistory(true);
+    try {
+      const result = await clearSearchHistory();
+      if (!result.ok) {
+        if (result.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        setHistoryError(historyDict.updateError);
+        return;
+      }
+
+      setHistoryEntries([]);
+    } catch {
+      setHistoryError(historyDict.updateError);
+    } finally {
+      setIsClearingHistory(false);
+    }
+  }
 
   function handleSelectSuggestion(suggestion: LocationSuggestion) {
     void loadWeather({
@@ -373,6 +543,20 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
             onSelectSuggestion={handleSelectSuggestion}
             onUseMyLocation={handleUseMyLocation}
             onSessionExpired={handleSessionExpired}
+          />
+
+          <RecentSearchesPanel
+            entries={historyEntries}
+            activeLocationId={weatherData?.location.id ?? null}
+            locale={activeLocale}
+            dict={historyDict}
+            isLoading={isLoadingHistory}
+            isClearing={isClearingHistory}
+            deletingEntryId={deletingHistoryId}
+            error={historyError}
+            onSelectEntry={handleSelectHistoryEntry}
+            onDeleteEntry={(entryId) => void handleDeleteHistoryEntry(entryId)}
+            onClearHistory={() => void handleClearHistory()}
           />
         </div>
 
