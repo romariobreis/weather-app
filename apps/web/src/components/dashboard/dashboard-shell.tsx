@@ -4,15 +4,11 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CloudSun, Loader2, LogOut, User as UserIcon } from 'lucide-react';
+import { EmptyWeatherState } from '@/components/dashboard/empty-weather-state';
+import { LocationSearchBar } from '@/components/dashboard/location-search-bar';
 import { PreferenceControls } from '@/components/dashboard/preference-controls';
+import { WeatherPanel } from '@/components/dashboard/weather-panel';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   type AuthUser,
   fetchCurrentUserWithRefresh,
@@ -24,11 +20,18 @@ import {
   type AuthDictionary,
   getAuthDictionary,
 } from '@/lib/i18n/auth-dictionaries';
+import { getWeatherDictionary } from '@/lib/i18n/weather-dictionaries';
 import {
   applyThemePreference,
   syncLanguageCookie,
   userLanguageToLocale,
 } from '@/lib/preferences';
+import {
+  type FetchWeatherParams,
+  fetchWeatherForLocation,
+  type LocationSuggestion,
+  type WeatherLookupResponse,
+} from '@/lib/weather-client';
 
 interface DashboardShellProps {
   dict: AuthDictionary;
@@ -44,6 +47,25 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const [preferenceError, setPreferenceError] = React.useState<string | null>(
     null,
   );
+
+  const [weatherData, setWeatherData] =
+    React.useState<WeatherLookupResponse | null>(null);
+  const [lastLookup, setLastLookup] = React.useState<FetchWeatherParams | null>(
+    null,
+  );
+  const [isLoadingWeather, setIsLoadingWeather] = React.useState(false);
+  const [isLocating, setIsLocating] = React.useState(false);
+  const [weatherError, setWeatherError] = React.useState<string | null>(null);
+
+  const activeLocale = user ? userLanguageToLocale(user.language) : 'pt-BR';
+  const weatherDict = React.useMemo(
+    () => getWeatherDictionary(activeLocale),
+    [activeLocale],
+  );
+
+  const handleSessionExpired = React.useCallback(() => {
+    router.replace('/login');
+  }, [router]);
 
   React.useEffect(() => {
     let active = true;
@@ -75,6 +97,84 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       active = false;
     };
   }, [router]);
+
+  const loadWeather = React.useCallback(
+    async (params: FetchWeatherParams) => {
+      setWeatherError(null);
+      setIsLoadingWeather(true);
+      setLastLookup(params);
+
+      try {
+        const result = await fetchWeatherForLocation(params);
+        if (!result.ok || !result.data) {
+          if (result.status === 401) {
+            handleSessionExpired();
+            return;
+          }
+          setWeatherError(weatherDict.weatherLoadError);
+          return;
+        }
+
+        setWeatherData(result.data);
+      } catch {
+        setWeatherError(weatherDict.weatherLoadError);
+      } finally {
+        setIsLoadingWeather(false);
+      }
+    },
+    [handleSessionExpired, weatherDict.weatherLoadError],
+  );
+
+  function handleSelectSuggestion(suggestion: LocationSuggestion) {
+    void loadWeather({
+      lat: suggestion.lat,
+      lon: suggestion.lon,
+      source: 'search',
+      name: suggestion.name,
+      state: suggestion.state,
+      country: suggestion.country,
+    });
+  }
+
+  function handleUseMyLocation() {
+    setWeatherError(null);
+
+    if (
+      typeof navigator === 'undefined' ||
+      !('geolocation' in navigator) ||
+      !navigator.geolocation
+    ) {
+      setWeatherError(weatherDict.geolocationUnsupported);
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        void loadWeather({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          source: 'geolocation',
+        });
+      },
+      (error) => {
+        setIsLocating(false);
+        if (error.code === error.PERMISSION_DENIED) {
+          setWeatherError(weatherDict.geolocationPermissionDenied);
+        } else if (error.code === error.TIMEOUT) {
+          setWeatherError(weatherDict.geolocationTimeout);
+        } else {
+          setWeatherError(weatherDict.geolocationUnavailable);
+        }
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 10000,
+        maximumAge: 300000,
+      },
+    );
+  }
 
   async function handlePreferenceUpdate(patch: UpdateUserPreferencesInput) {
     if (!user || isSavingPreference) {
@@ -136,8 +236,15 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       setDict(getAuthDictionary(persistedLocale));
       syncLanguageCookie(persistedLocale);
       applyThemePreference(persistedUser.theme);
+
       if (patch.language) {
         router.refresh();
+        if (lastLookup) {
+          void loadWeather({
+            ...lastLookup,
+            source: 'favorite',
+          });
+        }
       }
     } catch {
       setUser(previousUser);
@@ -239,68 +346,77 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
         {preferenceError ? (
           <div
             role="alert"
-            className="mb-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-300"
+            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-300"
           >
             {preferenceError}
           </div>
         ) : null}
 
-        <div className="mb-6 space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {dict.dashboard.welcomeBack}, {user.name}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {dict.dashboard.signedInAs} {user.email}
-          </p>
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {dict.dashboard.welcomeBack}, {user.name}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {dict.dashboard.signedInAs} {user.email}
+            </p>
+          </div>
+
+          <LocationSearchBar
+            dict={weatherDict}
+            isLocating={isLocating}
+            isLoadingWeather={isLoadingWeather}
+            onSelectSuggestion={handleSelectSuggestion}
+            onUseMyLocation={handleUseMyLocation}
+            onSessionExpired={handleSessionExpired}
+          />
         </div>
 
-        <Card className="border-border/80 bg-card/85">
-          <CardHeader>
-            <CardTitle>{dict.dashboard.readyTitle}</CardTitle>
-            <CardDescription>{dict.dashboard.readyDescription}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-xl border border-border/70 bg-secondary/35 p-4">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {dict.dashboard.preferencesSummary}
-              </p>
-              <div className="grid gap-3 text-sm sm:grid-cols-3">
-                <div className="rounded-lg bg-background/60 p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {dict.dashboard.unitLabel}
-                  </p>
-                  <p className="mt-1 font-medium text-foreground">
-                    {user.temperatureUnit === 'FAHRENHEIT' ? '°F' : '°C'}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-background/60 p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {dict.dashboard.languagePreferenceLabel}
-                  </p>
-                  <p className="mt-1 font-medium text-foreground">
-                    {user.language === 'EN'
-                      ? 'English (EN)'
-                      : 'Português (PT-BR)'}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-background/60 p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {dict.dashboard.themeLabel}
-                  </p>
-                  <p className="mt-1 font-medium text-foreground">
-                    {user.theme === 'LIGHT'
-                      ? dict.dashboard.themeLight
-                      : dict.dashboard.themeDark}
-                  </p>
-                </div>
+        {weatherError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300"
+          >
+            {weatherError}
+          </div>
+        ) : null}
+
+        {isLoadingWeather && !weatherData ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-card/70 py-16">
+            <Loader2
+              className="h-7 w-7 animate-spin text-primary"
+              aria-hidden="true"
+            />
+            <p className="text-sm text-muted-foreground">
+              {weatherDict.loadingWeather}
+            </p>
+          </div>
+        ) : weatherData ? (
+          <div className="relative">
+            {isLoadingWeather ? (
+              <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                <span>{weatherDict.loadingWeather}</span>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            ) : null}
+            <WeatherPanel
+              data={weatherData}
+              temperatureUnit={user.temperatureUnit}
+              locale={activeLocale}
+              dict={weatherDict}
+            />
+          </div>
+        ) : (
+          <EmptyWeatherState
+            dict={weatherDict}
+            isLocating={isLocating}
+            onUseMyLocation={handleUseMyLocation}
+          />
+        )}
       </main>
     </div>
   );

@@ -4,6 +4,7 @@ import { ClockModule } from './infrastructure/clock/clock.module';
 import { AuthModule } from './infrastructure/http/auth/auth.module';
 import { HealthModule } from './infrastructure/http/health/health.module';
 import { UsersModule } from './infrastructure/http/users/users.module';
+import { WeatherModule } from './infrastructure/http/weather/weather.module';
 import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module';
 
 @Module({
@@ -16,6 +17,7 @@ import { PrismaModule } from './infrastructure/persistence/prisma/prisma.module'
     HealthModule,
     AuthModule,
     UsersModule,
+    WeatherModule,
   ],
 })
 export class AppModule {}

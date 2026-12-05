@@ -60,3 +60,17 @@ model PasswordResetToken {
 
   @@index([userId])
 }
+
+model Location {
+  id        String   @id @default(cuid())
+  latKey    Float
+  lonKey    Float
+  lat       Float
+  lon       Float
+  name      String
+  state     String?
+  country   String
+  createdAt DateTime @default(now())
+
+  @@unique([latKey, lonKey])
+}
