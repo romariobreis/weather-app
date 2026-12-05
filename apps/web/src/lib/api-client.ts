@@ -1,3 +1,22 @@
+type SessionExpiredListener = () => void;
+
+const sessionExpiredListeners = new Set<SessionExpiredListener>();
+
+export function onSessionExpired(
+  listener: SessionExpiredListener,
+): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function notifySessionExpired(): void {
+  for (const listener of sessionExpiredListeners) {
+    listener();
+  }
+}
+
 export async function fetchWithRefresh(
   url: string,
   init: RequestInit = {},
@@ -18,6 +37,9 @@ export async function fetchWithRefresh(
     });
     if (refreshResponse.ok) {
       response = await send();
+    }
+    if (response.status === 401) {
+      notifySessionExpired();
     }
   }
 

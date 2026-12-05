@@ -11,6 +11,7 @@ import { PreferenceControls } from '@/components/dashboard/preference-controls';
 import { RecentSearchesPanel } from '@/components/dashboard/recent-searches-panel';
 import { WeatherPanel } from '@/components/dashboard/weather-panel';
 import { Button } from '@/components/ui/button';
+import { onSessionExpired } from '@/lib/api-client';
 import {
   type AuthUser,
   fetchCurrentUserWithRefresh,
@@ -104,6 +105,51 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const handleSessionExpired = React.useCallback(() => {
     router.replace('/login');
   }, [router]);
+
+  React.useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    let active = true;
+    const unsubscribe = onSessionExpired(() => {
+      if (active) {
+        handleSessionExpired();
+      }
+    });
+
+    const verifySession = async () => {
+      try {
+        const currentUser = await fetchCurrentUserWithRefresh();
+        if (active && !currentUser) {
+          handleSessionExpired();
+        }
+      } catch {
+        // Ignore transient network errors during background session check.
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void verifySession();
+    }, 60_000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void verifySession();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [user, handleSessionExpired]);
 
   React.useEffect(() => {
     let active = true;
