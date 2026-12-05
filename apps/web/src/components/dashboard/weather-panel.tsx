@@ -235,7 +235,7 @@ export function WeatherPanel({
             <CardDescription>{dict.forecastSubtitle}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               {forecastDays.map((day) => {
                 const isSelected = day.dateKey === expandedDayKey;
                 return (
@@ -247,49 +247,48 @@ export function WeatherPanel({
                     }
                     aria-expanded={isSelected}
                     className={cn(
-                      'flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition-all',
+                      'flex min-w-0 flex-col items-start gap-2.5 overflow-hidden rounded-xl border p-3.5 text-left transition-all',
                       isSelected
                         ? 'border-primary bg-primary/10 shadow-sm'
                         : 'border-border/70 bg-secondary/35 hover:border-primary/50 hover:bg-secondary/60',
                     )}
                   >
-                    <div className="flex w-full items-center justify-between">
-                      <div>
-                        <p className="text-sm font-semibold capitalize text-foreground">
+                    <div className="flex w-full min-w-0 items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold capitalize text-foreground">
                           {day.dayLabel}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {day.shortDateLabel}
                         </p>
                       </div>
                       {isSelected ? (
                         <ChevronUp
-                          className="h-4 w-4 text-primary"
+                          className="h-4 w-4 shrink-0 text-primary"
                           aria-hidden="true"
                         />
                       ) : (
                         <ChevronDown
-                          className="h-4 w-4 text-muted-foreground"
+                          className="h-4 w-4 shrink-0 text-muted-foreground"
                           aria-hidden="true"
                         />
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex w-full min-w-0 items-center gap-2.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`https://openweathermap.org/img/wn/${day.conditionIcon}@2x.png`}
                         alt={day.conditionDescription}
-                        width={44}
-                        height={44}
-                        className="h-11 w-11"
+                        width={40}
+                        height={40}
+                        className="h-10 w-10 shrink-0"
                       />
-                      <div className="text-sm">
-                        <span className="font-semibold text-foreground">
+                      <div className="flex min-w-0 flex-col leading-tight">
+                        <span className="whitespace-nowrap text-base font-bold text-foreground">
                           {formatTemperature(day.maxTempC, temperatureUnit)}
                         </span>
-                        <span className="mx-1 text-muted-foreground">/</span>
-                        <span className="text-muted-foreground">
+                        <span className="whitespace-nowrap text-xs text-muted-foreground">
                           {formatTemperature(day.minTempC, temperatureUnit)}
                         </span>
                       </div>
