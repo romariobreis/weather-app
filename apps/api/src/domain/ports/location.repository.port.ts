@@ -13,6 +13,7 @@ export interface UpsertLocationInput {
 }
 
 export interface LocationRepository {
+  findById(id: string): Promise<Location | null>;
   findByKey(latKey: number, lonKey: number): Promise<Location | null>;
   upsert(input: UpsertLocationInput): Promise<Location>;
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CloudSun, Loader2, LogOut, User as UserIcon } from 'lucide-react';
 import { EmptyWeatherState } from '@/components/dashboard/empty-weather-state';
+import { FavoritesPanel } from '@/components/dashboard/favorites-panel';
 import { LocationSearchBar } from '@/components/dashboard/location-search-bar';
 import { PreferenceControls } from '@/components/dashboard/preference-controls';
 import { WeatherPanel } from '@/components/dashboard/weather-panel';
@@ -16,6 +17,13 @@ import {
   type UpdateUserPreferencesInput,
   updateUserPreferences,
 } from '@/lib/auth-client';
+import {
+  addFavoriteLocation,
+  type FavoriteLocationItem,
+  fetchFavoriteLocations,
+  removeFavoriteLocation,
+  reorderFavoriteLocations,
+} from '@/lib/favorites-client';
 import {
   type AuthDictionary,
   getAuthDictionary,
@@ -57,6 +65,13 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const [isLocating, setIsLocating] = React.useState(false);
   const [weatherError, setWeatherError] = React.useState<string | null>(null);
 
+  const [favorites, setFavorites] = React.useState<FavoriteLocationItem[]>([]);
+  const [isLoadingFavorites, setIsLoadingFavorites] = React.useState(false);
+  const [isMutatingFavorites, setIsMutatingFavorites] = React.useState(false);
+  const [favoritesError, setFavoritesError] = React.useState<string | null>(
+    null,
+  );
+
   const activeLocale = user ? userLanguageToLocale(user.language) : 'pt-BR';
   const weatherDict = React.useMemo(
     () => getWeatherDictionary(activeLocale),
@@ -82,9 +97,66 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
         }
         setUser(currentUser);
         const locale = userLanguageToLocale(currentUser.language);
+        const localeWeatherDict = getWeatherDictionary(locale);
         setDict(getAuthDictionary(locale));
         syncLanguageCookie(locale);
         applyThemePreference(currentUser.theme);
+
+        setIsLoadingFavorites(true);
+        try {
+          const favResult = await fetchFavoriteLocations();
+          if (!active) {
+            return;
+          }
+          if (!favResult.ok || !favResult.data) {
+            if (favResult.status === 401) {
+              router.replace('/login');
+              return;
+            }
+            setFavoritesError(localeWeatherDict.favoritesLoadError);
+          } else {
+            const loadedFavorites = favResult.data.favorites;
+            setFavorites(loadedFavorites);
+
+            const primaryFavorite = loadedFavorites[0];
+            if (primaryFavorite) {
+              const primaryParams: FetchWeatherParams = {
+                lat: primaryFavorite.location.lat,
+                lon: primaryFavorite.location.lon,
+                source: 'favorite',
+                name: primaryFavorite.location.name,
+                state: primaryFavorite.location.state,
+                country: primaryFavorite.location.country,
+              };
+              setLastLookup(primaryParams);
+              setIsLoadingWeather(true);
+              setWeatherError(null);
+              const primaryWeather =
+                await fetchWeatherForLocation(primaryParams);
+              if (!active) {
+                return;
+              }
+              if (!primaryWeather.ok || !primaryWeather.data) {
+                if (primaryWeather.status === 401) {
+                  router.replace('/login');
+                  return;
+                }
+                setWeatherError(localeWeatherDict.weatherLoadError);
+              } else {
+                setWeatherData(primaryWeather.data);
+              }
+              setIsLoadingWeather(false);
+            }
+          }
+        } catch {
+          if (active) {
+            setFavoritesError(localeWeatherDict.favoritesLoadError);
+          }
+        } finally {
+          if (active) {
+            setIsLoadingFavorites(false);
+          }
+        }
       } finally {
         if (active) {
           setIsLoading(false);
@@ -134,6 +206,171 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       state: suggestion.state,
       country: suggestion.country,
     });
+  }
+
+  function handleSelectFavorite(favorite: FavoriteLocationItem) {
+    void loadWeather({
+      lat: favorite.location.lat,
+      lon: favorite.location.lon,
+      source: 'favorite',
+      name: favorite.location.name,
+      state: favorite.location.state,
+      country: favorite.location.country,
+    });
+  }
+
+  const activeLocationId = weatherData?.location.id ?? null;
+  const isActiveLocationFavorite = React.useMemo(
+    () =>
+      activeLocationId !== null &&
+      favorites.some((item) => item.locationId === activeLocationId),
+    [activeLocationId, favorites],
+  );
+
+  async function handleToggleFavorite() {
+    if (!weatherData || isMutatingFavorites) {
+      return;
+    }
+
+    const targetLocationId = weatherData.location.id;
+    setFavoritesError(null);
+    setIsMutatingFavorites(true);
+
+    try {
+      if (isActiveLocationFavorite) {
+        const result = await removeFavoriteLocation(targetLocationId);
+        if (!result.ok) {
+          if (result.status === 401) {
+            handleSessionExpired();
+            return;
+          }
+          setFavoritesError(weatherDict.favoriteActionError);
+          return;
+        }
+        setFavorites((prev) =>
+          prev
+            .filter((item) => item.locationId !== targetLocationId)
+            .map((item, idx) => ({ ...item, position: idx })),
+        );
+      } else {
+        const result = await addFavoriteLocation(targetLocationId);
+        if (!result.ok || !result.data) {
+          if (result.status === 401) {
+            handleSessionExpired();
+            return;
+          }
+          if (result.code === 'FAVORITE_LIMIT_REACHED') {
+            setFavoritesError(weatherDict.favoriteLimitReached);
+            return;
+          }
+          setFavoritesError(weatherDict.favoriteActionError);
+          return;
+        }
+        const created = result.data.favorite;
+        setFavorites((prev) =>
+          [...prev.filter((item) => item.id !== created.id), created].sort(
+            (a, b) => a.position - b.position,
+          ),
+        );
+      }
+    } catch {
+      setFavoritesError(weatherDict.favoriteActionError);
+    } finally {
+      setIsMutatingFavorites(false);
+    }
+  }
+
+  async function handleRemoveFavorite(locationId: string) {
+    if (isMutatingFavorites) {
+      return;
+    }
+    setFavoritesError(null);
+    setIsMutatingFavorites(true);
+
+    try {
+      const result = await removeFavoriteLocation(locationId);
+      if (!result.ok) {
+        if (result.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        setFavoritesError(weatherDict.favoriteActionError);
+        return;
+      }
+
+      setFavorites((prev) =>
+        prev
+          .filter((item) => item.locationId !== locationId)
+          .map((item, idx) => ({ ...item, position: idx })),
+      );
+    } catch {
+      setFavoritesError(weatherDict.favoriteActionError);
+    } finally {
+      setIsMutatingFavorites(false);
+    }
+  }
+
+  async function applyFavoritesOrder(nextOrder: FavoriteLocationItem[]) {
+    if (isMutatingFavorites) {
+      return;
+    }
+
+    const previous = favorites;
+    const optimistic = nextOrder.map((item, idx) => ({
+      ...item,
+      position: idx,
+    }));
+    setFavoritesError(null);
+    setFavorites(optimistic);
+    setIsMutatingFavorites(true);
+
+    try {
+      const result = await reorderFavoriteLocations(
+        optimistic.map((item) => item.id),
+      );
+      if (!result.ok || !result.data) {
+        setFavorites(previous);
+        if (result.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        setFavoritesError(weatherDict.favoriteReorderError);
+        return;
+      }
+      setFavorites(result.data.favorites);
+    } catch {
+      setFavorites(previous);
+      setFavoritesError(weatherDict.favoriteReorderError);
+    } finally {
+      setIsMutatingFavorites(false);
+    }
+  }
+
+  function handleMakePrimary(favoriteId: string) {
+    const target = favorites.find((item) => item.id === favoriteId);
+    if (!target) {
+      return;
+    }
+    const nextOrder = [
+      target,
+      ...favorites.filter((item) => item.id !== favoriteId),
+    ];
+    void applyFavoritesOrder(nextOrder);
+  }
+
+  function handleMoveFavorite(favoriteId: string, direction: 'up' | 'down') {
+    const index = favorites.findIndex((item) => item.id === favoriteId);
+    if (index === -1) {
+      return;
+    }
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= favorites.length) {
+      return;
+    }
+    const nextOrder = [...favorites];
+    const [moved] = nextOrder.splice(index, 1);
+    nextOrder.splice(targetIndex, 0, moved);
+    void applyFavoritesOrder(nextOrder);
   }
 
   function handleUseMyLocation() {
@@ -385,38 +622,70 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
           </div>
         ) : null}
 
-        {isLoadingWeather && !weatherData ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-card/70 py-16">
-            <Loader2
-              className="h-7 w-7 animate-spin text-primary"
-              aria-hidden="true"
-            />
-            <p className="text-sm text-muted-foreground">
-              {weatherDict.loadingWeather}
-            </p>
+        {favoritesError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300"
+          >
+            {favoritesError}
           </div>
-        ) : weatherData ? (
-          <div className="relative">
-            {isLoadingWeather ? (
-              <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                <span>{weatherDict.loadingWeather}</span>
+        ) : null}
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          <div className="min-w-0 space-y-6">
+            {isLoadingWeather && !weatherData ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-card/70 py-16">
+                <Loader2
+                  className="h-7 w-7 animate-spin text-primary"
+                  aria-hidden="true"
+                />
+                <p className="text-sm text-muted-foreground">
+                  {weatherDict.loadingWeather}
+                </p>
               </div>
-            ) : null}
-            <WeatherPanel
-              data={weatherData}
-              temperatureUnit={user.temperatureUnit}
-              locale={activeLocale}
-              dict={weatherDict}
-            />
+            ) : weatherData ? (
+              <div className="relative">
+                {isLoadingWeather ? (
+                  <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    <span>{weatherDict.loadingWeather}</span>
+                  </div>
+                ) : null}
+                <WeatherPanel
+                  data={weatherData}
+                  temperatureUnit={user.temperatureUnit}
+                  locale={activeLocale}
+                  dict={weatherDict}
+                  isFavorite={isActiveLocationFavorite}
+                  isTogglingFavorite={isMutatingFavorites}
+                  onToggleFavorite={() => void handleToggleFavorite()}
+                />
+              </div>
+            ) : (
+              <EmptyWeatherState
+                dict={weatherDict}
+                isLocating={isLocating}
+                onUseMyLocation={handleUseMyLocation}
+              />
+            )}
           </div>
-        ) : (
-          <EmptyWeatherState
-            dict={weatherDict}
-            isLocating={isLocating}
-            onUseMyLocation={handleUseMyLocation}
-          />
-        )}
+
+          <aside className="min-w-0">
+            <FavoritesPanel
+              favorites={favorites}
+              activeLocationId={activeLocationId}
+              isLoading={isLoadingFavorites}
+              isMutating={isMutatingFavorites}
+              dict={weatherDict}
+              onSelectFavorite={handleSelectFavorite}
+              onMakePrimary={handleMakePrimary}
+              onMoveFavorite={handleMoveFavorite}
+              onRemoveFavorite={(locationId) =>
+                void handleRemoveFavorite(locationId)
+              }
+            />
+          </aside>
+        </div>
       </main>
     </div>
   );

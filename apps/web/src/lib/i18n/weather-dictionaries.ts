@@ -30,6 +30,23 @@ export interface WeatherDictionary {
   precipitation: string;
   showDetails: string;
   hideDetails: string;
+  favoritesTitle: string;
+  favoritesSubtitle: string;
+  favoritesEmpty: string;
+  loadingFavorites: string;
+  primaryBadge: string;
+  pinFavorite: string;
+  unpinFavorite: string;
+  pinningFavorite: string;
+  unpinningFavorite: string;
+  makePrimary: string;
+  moveUp: string;
+  moveDown: string;
+  removeFavorite: string;
+  favoriteLimitReached: string;
+  favoritesLoadError: string;
+  favoriteActionError: string;
+  favoriteReorderError: string;
 }
 
 const ptBR: WeatherDictionary = {
@@ -69,6 +86,25 @@ const ptBR: WeatherDictionary = {
   precipitation: 'Chuva',
   showDetails: 'Ver intervalos',
   hideDetails: 'Ocultar intervalos',
+  favoritesTitle: 'Locais favoritos',
+  favoritesSubtitle: 'O local principal carrega automaticamente ao entrar.',
+  favoritesEmpty:
+    'Nenhum local favorito salvo ainda. Busque uma cidade ou use sua localização e fixe nos favoritos.',
+  loadingFavorites: 'Carregando favoritos...',
+  primaryBadge: 'Principal',
+  pinFavorite: 'Fixar favorito',
+  unpinFavorite: 'Remover favorito',
+  pinningFavorite: 'Fixando...',
+  unpinningFavorite: 'Removendo...',
+  makePrimary: 'Tornar principal',
+  moveUp: 'Mover para cima',
+  moveDown: 'Mover para baixo',
+  removeFavorite: 'Remover dos favoritos',
+  favoriteLimitReached:
+    'Limite máximo de 20 locais favoritos atingido. Remova um favorito antes de adicionar outro.',
+  favoritesLoadError: 'Não foi possível carregar seus locais favoritos.',
+  favoriteActionError: 'Não foi possível atualizar seus favoritos.',
+  favoriteReorderError: 'Não foi possível reordenar seus favoritos.',
 };
 
 const en: WeatherDictionary = {
@@ -108,6 +144,25 @@ const en: WeatherDictionary = {
   precipitation: 'Precip.',
   showDetails: 'Show intervals',
   hideDetails: 'Hide intervals',
+  favoritesTitle: 'Favorite locations',
+  favoritesSubtitle: 'Your primary location loads automatically on sign-in.',
+  favoritesEmpty:
+    'No favorite locations pinned yet. Search for a city or use your location and pin it here.',
+  loadingFavorites: 'Loading favorites...',
+  primaryBadge: 'Primary',
+  pinFavorite: 'Pin favorite',
+  unpinFavorite: 'Unpin favorite',
+  pinningFavorite: 'Pinning...',
+  unpinningFavorite: 'Removing...',
+  makePrimary: 'Make primary',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  removeFavorite: 'Remove favorite',
+  favoriteLimitReached:
+    'You reached the maximum limit of 20 favorite locations. Remove one before pinning another.',
+  favoritesLoadError: 'Could not load your favorite locations.',
+  favoriteActionError: 'Could not update your favorite locations.',
+  favoriteReorderError: 'Could not reorder your favorite locations.',
 };
 
 export function getWeatherDictionary(locale: Locale): WeatherDictionary {

@@ -7,12 +7,15 @@ import {
   Cloud,
   Droplets,
   Gauge,
+  Loader2,
   MapPin,
+  Star,
   Thermometer,
   Umbrella,
   Wind,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -37,6 +40,9 @@ interface WeatherPanelProps {
   temperatureUnit: TemperatureUnit;
   locale: Locale;
   dict: WeatherDictionary;
+  isFavorite: boolean;
+  isTogglingFavorite: boolean;
+  onToggleFavorite: () => void;
 }
 
 function capitalize(text: string): string {
@@ -51,6 +57,9 @@ export function WeatherPanel({
   temperatureUnit,
   locale,
   dict,
+  isFavorite,
+  isTogglingFavorite,
+  onToggleFavorite,
 }: WeatherPanelProps) {
   const { location, currentWeather, forecast } = data;
   const forecastDays = React.useMemo(
@@ -82,9 +91,44 @@ export function WeatherPanel({
               </div>
               <CardDescription>{dict.currentWeatherTitle}</CardDescription>
             </div>
-            <Badge variant="secondary" className="font-mono text-xs">
-              {location.latKey.toFixed(2)}, {location.lonKey.toFixed(2)}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary" className="font-mono text-xs">
+                {location.latKey.toFixed(2)}, {location.lonKey.toFixed(2)}
+              </Badge>
+              <Button
+                type="button"
+                variant={isFavorite ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={onToggleFavorite}
+                disabled={isTogglingFavorite}
+                aria-pressed={isFavorite}
+              >
+                {isTogglingFavorite ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Star
+                    className={cn(
+                      'h-4 w-4',
+                      isFavorite ? 'text-primary' : 'text-muted-foreground',
+                    )}
+                    fill={isFavorite ? 'currentColor' : 'none'}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {isTogglingFavorite
+                    ? isFavorite
+                      ? dict.unpinningFavorite
+                      : dict.pinningFavorite
+                    : isFavorite
+                      ? dict.unpinFavorite
+                      : dict.pinFavorite}
+                </span>
+              </Button>
+            </div>
           </div>
         </CardHeader>
 

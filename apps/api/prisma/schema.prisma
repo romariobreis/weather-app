@@ -35,6 +35,7 @@ model User {
   updatedAt           DateTime             @updatedAt
   refreshSessions     RefreshSession[]
   passwordResetTokens PasswordResetToken[]
+  favoriteLocations   FavoriteLocation[]
 }
 
 model RefreshSession {
@@ -62,15 +63,29 @@ model PasswordResetToken {
 }
 
 model Location {
-  id        String   @id @default(cuid())
-  latKey    Float
-  lonKey    Float
-  lat       Float
-  lon       Float
-  name      String
-  state     String?
-  country   String
-  createdAt DateTime @default(now())
+  id                String             @id @default(cuid())
+  latKey            Float
+  lonKey            Float
+  lat               Float
+  lon               Float
+  name              String
+  state             String?
+  country           String
+  createdAt         DateTime           @default(now())
+  favoriteLocations FavoriteLocation[]
 
   @@unique([latKey, lonKey])
+}
+
+model FavoriteLocation {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  position   Int
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, locationId])
+  @@index([userId, position])
 }

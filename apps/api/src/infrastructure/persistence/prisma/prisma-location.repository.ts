@@ -11,6 +11,14 @@ import { PrismaService } from './prisma.service';
 export class PrismaLocationRepository implements LocationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findById(id: string): Promise<Location | null> {
+    const record = await this.prisma.location.findUnique({
+      where: { id },
+    });
+
+    return record ? toDomainLocation(record) : null;
+  }
+
   async findByKey(latKey: number, lonKey: number): Promise<Location | null> {
     const record = await this.prisma.location.findUnique({
       where: {
