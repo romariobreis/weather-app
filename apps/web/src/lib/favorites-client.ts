@@ -1,3 +1,4 @@
+import { fetchWithRefresh } from './api-client';
 import type { ApiResult } from './auth-client';
 import type { WeatherLocation } from './weather-client';
 
@@ -14,30 +15,6 @@ export interface FavoriteLocationItem {
 export interface FavoriteApiResult<T> extends ApiResult<T> {
   code?: string;
   message?: string;
-}
-
-async function fetchWithRefresh(
-  url: string,
-  init: RequestInit,
-): Promise<Response> {
-  const send = () =>
-    fetch(url, {
-      ...init,
-      credentials: 'include',
-      cache: 'no-store',
-    });
-
-  let response = await send();
-  if (response.status === 401) {
-    const refreshResponse = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (refreshResponse.ok) {
-      response = await send();
-    }
-  }
-  return response;
 }
 
 async function parseErrorBody(

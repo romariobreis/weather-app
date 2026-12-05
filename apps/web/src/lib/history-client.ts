@@ -1,3 +1,4 @@
+import { fetchWithRefresh } from './api-client';
 import type { ApiResult } from './auth-client';
 import type { WeatherLocation } from './weather-client';
 
@@ -7,35 +8,10 @@ export interface SearchEntryItem {
   location: WeatherLocation;
 }
 
-async function requestWithRefresh(
-  url: string,
-  init: RequestInit,
-): Promise<Response> {
-  const send = () =>
-    fetch(url, {
-      ...init,
-      credentials: 'include',
-      cache: 'no-store',
-    });
-
-  let response = await send();
-  if (response.status === 401) {
-    const refreshResponse = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-      signal: init.signal,
-    });
-    if (refreshResponse.ok) {
-      response = await send();
-    }
-  }
-  return response;
-}
-
 export async function fetchSearchHistory(
   signal?: AbortSignal,
 ): Promise<ApiResult<{ entries: SearchEntryItem[] }>> {
-  const response = await requestWithRefresh('/api/history', {
+  const response = await fetchWithRefresh('/api/history', {
     method: 'GET',
     signal,
   });
@@ -51,7 +27,7 @@ export async function fetchSearchHistory(
 export async function deleteSearchEntry(
   entryId: string,
 ): Promise<ApiResult<{ deleted: true }>> {
-  const response = await requestWithRefresh(
+  const response = await fetchWithRefresh(
     `/api/history/${encodeURIComponent(entryId)}`,
     {
       method: 'DELETE',
@@ -69,7 +45,7 @@ export async function deleteSearchEntry(
 export async function clearSearchHistory(): Promise<
   ApiResult<{ cleared: true }>
 > {
-  const response = await requestWithRefresh('/api/history', {
+  const response = await fetchWithRefresh('/api/history', {
     method: 'DELETE',
   });
 

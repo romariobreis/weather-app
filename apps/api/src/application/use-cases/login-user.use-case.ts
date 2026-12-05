@@ -1,30 +1,20 @@
 import { User } from '../../domain/entities/user.entity';
 import { InvalidCredentialsError } from '../../domain/errors/auth.errors';
-import {
-  computeAccessTokenExpiresAt,
-  computeRefreshSessionExpiresAt,
-  REFRESH_SESSION_TTL_MS,
-} from '../../domain/policies/session-policy';
-import { Clock } from '../../domain/ports/clock.port';
 import { PasswordHasher } from '../../domain/ports/password-hasher.port';
-import { RefreshSessionRepository } from '../../domain/ports/refresh-session.repository.port';
-import {
-  SignedAccessToken,
-  TokenService,
-} from '../../domain/ports/token-service.port';
+import { SignedAccessToken } from '../../domain/ports/token-service.port';
 import { UserRepository } from '../../domain/ports/user.repository.port';
 import { Email } from '../../domain/value-objects/email.vo';
+import {
+  IssuedRefreshToken,
+  IssueSessionService,
+} from '../services/issue-session.service';
+
+export type { IssuedRefreshToken };
 
 export interface LoginUserInput {
   email: string;
   password: string;
   rememberMe: boolean;
-}
-
-export interface IssuedRefreshToken {
-  token: string;
-  expiresAt: Date;
-  maxAgeMs: number;
 }
 
 export interface LoginUserResult {
@@ -36,10 +26,8 @@ export interface LoginUserResult {
 export class LoginUserUseCase {
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly refreshSessionRepository: RefreshSessionRepository,
     private readonly passwordHasher: PasswordHasher,
-    private readonly tokenService: TokenService,
-    private readonly clock: Clock,
+    private readonly issueSessionService: IssueSessionService,
   ) {}
 
   async execute(input: LoginUserInput): Promise<LoginUserResult> {
@@ -63,32 +51,10 @@ export class LoginUserUseCase {
       throw new InvalidCredentialsError();
     }
 
-    const now = this.clock.now();
-    const accessExpiresAt = computeAccessTokenExpiresAt(now);
-    const accessToken = this.tokenService.signAccessToken(
-      { sub: user.id, email: user.email },
-      now,
-      accessExpiresAt,
+    const { accessToken, refreshToken } = await this.issueSessionService.issue(
+      user,
+      input.rememberMe,
     );
-
-    let refreshToken: IssuedRefreshToken | null = null;
-    if (input.rememberMe) {
-      const rawRefreshToken = this.tokenService.generateOpaqueToken();
-      const tokenHash = this.tokenService.hashOpaqueToken(rawRefreshToken);
-      const refreshExpiresAt = computeRefreshSessionExpiresAt(now);
-
-      await this.refreshSessionRepository.create({
-        userId: user.id,
-        tokenHash,
-        expiresAt: refreshExpiresAt,
-      });
-
-      refreshToken = {
-        token: rawRefreshToken,
-        expiresAt: refreshExpiresAt,
-        maxAgeMs: REFRESH_SESSION_TTL_MS,
-      };
-    }
 
     return { user, accessToken, refreshToken };
   }

@@ -248,6 +248,37 @@ describe('Weather Lookup & Geocoding (HTTP seam)', () => {
     expect(secondRes.body.location.name).toBe('São Paulo');
   });
 
+  it('does not allow a second user to overwrite an existing shared Location name with spoofed query params', async () => {
+    const userA = await registerAndAuthenticate('spoof-a');
+    const userB = await registerAndAuthenticate('spoof-b');
+
+    const firstRes = await request(ctx.app.getHttpServer())
+      .get(
+        '/api/weather?lat=-23.5505&lon=-46.6333&source=search&name=S%C3%A3o%20Paulo&state=S%C3%A3o%20Paulo&country=BR',
+      )
+      .set('Cookie', userA.cookieHeader)
+      .expect(200);
+
+    const spoofRes = await request(ctx.app.getHttpServer())
+      .get(
+        '/api/weather?lat=-23.5505&lon=-46.6333&source=search&name=Spoofed%20City&state=Fake%20State&country=XX',
+      )
+      .set('Cookie', userB.cookieHeader)
+      .expect(200);
+
+    expect(spoofRes.body.location.id).toBe(firstRes.body.location.id);
+    expect(spoofRes.body.location.name).toBe('São Paulo');
+    expect(spoofRes.body.location.state).toBe('São Paulo');
+    expect(spoofRes.body.location.country).toBe('BR');
+
+    const persisted = await ctx.prisma.location.findUnique({
+      where: { id: firstRes.body.location.id },
+    });
+    expect(persisted?.name).toBe('São Paulo');
+    expect(persisted?.state).toBe('São Paulo');
+    expect(persisted?.country).toBe('BR');
+  });
+
   it('resolves Location via reverse geocoding when name and country are omitted (geolocation)', async () => {
     const { cookieHeader } = await registerAndAuthenticate('reverse-geo');
 

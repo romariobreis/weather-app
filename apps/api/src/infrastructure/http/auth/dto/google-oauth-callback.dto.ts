@@ -24,4 +24,12 @@ export class GoogleOAuthCallbackDto {
   @IsOptional()
   @IsString()
   prompt?: string;
+
+  @IsOptional()
+  @IsString()
+  iss?: string;
+
+  @IsOptional()
+  @IsString()
+  hd?: string;
 }

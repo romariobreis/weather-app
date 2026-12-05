@@ -6,7 +6,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Inject,
   Post,
   Query,
   Req,
@@ -23,6 +22,7 @@ import { RefreshSessionUseCase } from '../../../application/use-cases/refresh-se
 import { RegisterUserUseCase } from '../../../application/use-cases/register-user.use-case';
 import { RequestPasswordResetUseCase } from '../../../application/use-cases/request-password-reset.use-case';
 import { ResetPasswordUseCase } from '../../../application/use-cases/reset-password.use-case';
+import { StartGoogleOAuthUseCase } from '../../../application/use-cases/start-google-oauth.use-case';
 import {
   EmailAlreadyInUseError,
   InvalidCredentialsError,
@@ -32,19 +32,11 @@ import {
   UserNotFoundError,
   WeakPasswordError,
 } from '../../../domain/errors/auth.errors';
-import { OAUTH_STATE_TTL_MS } from '../../../domain/policies/session-policy';
-import {
-  GOOGLE_OAUTH_PROVIDER_PORT,
-  GoogleOAuthProvider,
-} from '../../../domain/ports/google-oauth-provider.port';
-import {
-  AccessTokenPayload,
-  TOKEN_SERVICE_PORT,
-  TokenService,
-} from '../../../domain/ports/token-service.port';
+import { AccessTokenPayload } from '../../../domain/ports/token-service.port';
 import {
   clearAuthCookies,
   clearOAuthStateCookie,
+  clearRefreshTokenCookie,
   OAUTH_STATE_COOKIE,
   REFRESH_TOKEN_COOKIE,
   setAccessTokenCookie,
@@ -70,22 +62,26 @@ export class AuthController {
   constructor(
     private readonly registerUserUseCase: RegisterUserUseCase,
     private readonly loginUserUseCase: LoginUserUseCase,
+    private readonly startGoogleOAuthUseCase: StartGoogleOAuthUseCase,
     private readonly googleOAuthLoginUseCase: GoogleOAuthLoginUseCase,
     private readonly refreshSessionUseCase: RefreshSessionUseCase,
     private readonly logoutUserUseCase: LogoutUserUseCase,
     private readonly getCurrentUserUseCase: GetCurrentUserUseCase,
     private readonly requestPasswordResetUseCase: RequestPasswordResetUseCase,
     private readonly resetPasswordUseCase: ResetPasswordUseCase,
-    @Inject(GOOGLE_OAUTH_PROVIDER_PORT)
-    private readonly googleOAuthProvider: GoogleOAuthProvider,
-    @Inject(TOKEN_SERVICE_PORT)
-    private readonly tokenService: TokenService,
   ) {}
+
+  private extractRefreshTokenCookie(req: Request): string | undefined {
+    const cookies = req.cookies as Record<string, unknown> | undefined;
+    const raw = cookies?.[REFRESH_TOKEN_COOKIE];
+    return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
+  }
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   async register(
     @Body() dto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: UserResponseDto }> {
     try {
@@ -95,6 +91,8 @@ export class AuthController {
         password: dto.password,
       });
 
+      await this.logoutUserUseCase.execute(this.extractRefreshTokenCookie(req));
+      clearRefreshTokenCookie(res);
       setAccessTokenCookie(
         res,
         result.accessToken.token,
@@ -120,6 +118,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: UserResponseDto }> {
     try {
@@ -141,6 +140,11 @@ export class AuthController {
           result.refreshToken.token,
           result.refreshToken.maxAgeMs,
         );
+      } else {
+        await this.logoutUserUseCase.execute(
+          this.extractRefreshTokenCookie(req),
+        );
+        clearRefreshTokenCookie(res);
       }
 
       return { user: toUserResponse(result.user) };
@@ -158,10 +162,9 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: UserResponseDto }> {
-    const cookies = req.cookies as Record<string, unknown> | undefined;
-    const rawRefreshToken = cookies?.[REFRESH_TOKEN_COOKIE];
+    const rawRefreshToken = this.extractRefreshTokenCookie(req);
 
-    if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length === 0) {
+    if (!rawRefreshToken) {
       throw new UnauthorizedException('Refresh token is required');
     }
 
@@ -189,11 +192,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ ok: true }> {
-    const cookies = req.cookies as Record<string, unknown> | undefined;
-    const rawRefreshToken =
-      typeof cookies?.[REFRESH_TOKEN_COOKIE] === 'string'
-        ? cookies[REFRESH_TOKEN_COOKIE]
-        : undefined;
+    const rawRefreshToken = this.extractRefreshTokenCookie(req);
 
     await this.logoutUserUseCase.execute(rawRefreshToken);
     clearAuthCookies(res);
@@ -217,7 +216,7 @@ export class AuthController {
 
     return {
       message:
-        'If an account with that email exists, a password reset link has been sent.',
+        'If a user with that email exists, a password reset link has been sent.',
     };
   }
 
@@ -251,14 +250,16 @@ export class AuthController {
     @Query() query: GoogleOAuthStartDto,
     @Res() res: Response,
   ): void {
-    const state = this.tokenService.generateOpaqueToken();
-    const rememberMe = query.rememberMe ?? false;
-    const signedStateCookie = serializeOAuthStateCookie({ state, rememberMe });
+    const result = this.startGoogleOAuthUseCase.execute({
+      rememberMe: query.rememberMe ?? false,
+    });
+    const signedStateCookie = serializeOAuthStateCookie({
+      state: result.state,
+      rememberMe: result.rememberMe,
+    });
 
-    setOAuthStateCookie(res, signedStateCookie, OAUTH_STATE_TTL_MS);
-
-    const authUrl = this.googleOAuthProvider.buildAuthorizationUrl(state);
-    res.redirect(HttpStatus.FOUND, authUrl);
+    setOAuthStateCookie(res, signedStateCookie, result.stateTtlMs);
+    res.redirect(HttpStatus.FOUND, result.authorizationUrl);
   }
 
   @Get('google/callback')
@@ -306,6 +307,11 @@ export class AuthController {
           result.refreshToken.token,
           result.refreshToken.maxAgeMs,
         );
+      } else {
+        await this.logoutUserUseCase.execute(
+          this.extractRefreshTokenCookie(req),
+        );
+        clearRefreshTokenCookie(res);
       }
 
       res.redirect(HttpStatus.FOUND, '/dashboard');

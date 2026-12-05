@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { IssueSessionService } from '../../../application/services/issue-session.service';
 import { GetCurrentUserUseCase } from '../../../application/use-cases/get-current-user.use-case';
 import { GoogleOAuthLoginUseCase } from '../../../application/use-cases/google-oauth-login.use-case';
 import { LoginUserUseCase } from '../../../application/use-cases/login-user.use-case';
@@ -7,6 +8,7 @@ import { RefreshSessionUseCase } from '../../../application/use-cases/refresh-se
 import { RegisterUserUseCase } from '../../../application/use-cases/register-user.use-case';
 import { RequestPasswordResetUseCase } from '../../../application/use-cases/request-password-reset.use-case';
 import { ResetPasswordUseCase } from '../../../application/use-cases/reset-password.use-case';
+import { StartGoogleOAuthUseCase } from '../../../application/use-cases/start-google-oauth.use-case';
 import { CLOCK_PORT, Clock } from '../../../domain/ports/clock.port';
 import {
   EMAIL_SENDER_PORT,
@@ -99,51 +101,58 @@ import { JwtAuthGuard } from './jwt-auth.guard';
       ],
     },
     {
-      provide: LoginUserUseCase,
+      provide: IssueSessionService,
       useFactory: (
-        userRepository: UserRepository,
         refreshSessionRepository: RefreshSessionRepository,
-        passwordHasher: PasswordHasher,
         tokenService: TokenService,
         clock: Clock,
-      ): LoginUserUseCase =>
-        new LoginUserUseCase(
-          userRepository,
-          refreshSessionRepository,
-          passwordHasher,
-          tokenService,
-          clock,
-        ),
+      ): IssueSessionService =>
+        new IssueSessionService(refreshSessionRepository, tokenService, clock),
       inject: [
-        USER_REPOSITORY_PORT,
         REFRESH_SESSION_REPOSITORY_PORT,
-        PASSWORD_HASHER_PORT,
         TOKEN_SERVICE_PORT,
         CLOCK_PORT,
       ],
+    },
+    {
+      provide: LoginUserUseCase,
+      useFactory: (
+        userRepository: UserRepository,
+        passwordHasher: PasswordHasher,
+        issueSessionService: IssueSessionService,
+      ): LoginUserUseCase =>
+        new LoginUserUseCase(
+          userRepository,
+          passwordHasher,
+          issueSessionService,
+        ),
+      inject: [USER_REPOSITORY_PORT, PASSWORD_HASHER_PORT, IssueSessionService],
+    },
+    {
+      provide: StartGoogleOAuthUseCase,
+      useFactory: (
+        googleOAuthProvider: GoogleOAuthProvider,
+        tokenService: TokenService,
+      ): StartGoogleOAuthUseCase =>
+        new StartGoogleOAuthUseCase(googleOAuthProvider, tokenService),
+      inject: [GOOGLE_OAUTH_PROVIDER_PORT, TOKEN_SERVICE_PORT],
     },
     {
       provide: GoogleOAuthLoginUseCase,
       useFactory: (
         googleOAuthProvider: GoogleOAuthProvider,
         userRepository: UserRepository,
-        refreshSessionRepository: RefreshSessionRepository,
-        tokenService: TokenService,
-        clock: Clock,
+        issueSessionService: IssueSessionService,
       ): GoogleOAuthLoginUseCase =>
         new GoogleOAuthLoginUseCase(
           googleOAuthProvider,
           userRepository,
-          refreshSessionRepository,
-          tokenService,
-          clock,
+          issueSessionService,
         ),
       inject: [
         GOOGLE_OAUTH_PROVIDER_PORT,
         USER_REPOSITORY_PORT,
-        REFRESH_SESSION_REPOSITORY_PORT,
-        TOKEN_SERVICE_PORT,
-        CLOCK_PORT,
+        IssueSessionService,
       ],
     },
     {

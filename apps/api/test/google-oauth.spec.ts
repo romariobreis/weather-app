@@ -193,7 +193,8 @@ describe('Google OAuth Sign-In (HTTP seam)', () => {
       expect(accessCookie).toContain('HttpOnly');
       expect(accessCookie).toContain('SameSite=Lax');
       expect(accessCookie).toContain('Max-Age=900');
-      expect(refreshCookie).toBeUndefined();
+      expect(refreshCookie).toBeDefined();
+      expect(refreshCookie).toContain('refresh_token=;');
       expect(clearedStateCookie).toBeDefined();
       expect(clearedStateCookie).toContain('oauth_state=;');
 
@@ -463,6 +464,40 @@ describe('Google OAuth Sign-In (HTTP seam)', () => {
         .post('/api/auth/refresh')
         .set('Cookie', refreshCookieHeader)
         .expect(401);
+    });
+
+    it('accepts standard Google callback query params including iss and hd without 400 rejection', async () => {
+      const { state, stateCookieHeader } = await startOAuthFlow(false);
+
+      googleProvider.registerCode('workspace-code', {
+        googleId: 'google-oauth-test-workspace-1',
+        email: 'oauth-workspace@example.com',
+        emailVerified: true,
+        name: 'Workspace User',
+      });
+
+      const params = new URLSearchParams({
+        code: 'workspace-code',
+        state,
+        iss: 'https://accounts.google.com',
+        hd: 'example.com',
+        scope: 'openid email profile',
+        authuser: '0',
+        prompt: 'none',
+      });
+
+      const callbackResponse = await request(ctx.app.getHttpServer())
+        .get(`/api/auth/google/callback?${params.toString()}`)
+        .set('Cookie', stateCookieHeader)
+        .expect(302);
+
+      expect(callbackResponse.headers.location).toBe('/dashboard');
+
+      const accessCookie = extractCookie(
+        getSetCookies(callbackResponse.headers),
+        'access_token',
+      );
+      expect(accessCookie).toBeDefined();
     });
   });
 });

@@ -1,3 +1,5 @@
+import { fetchWithRefresh } from './api-client';
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -70,26 +72,11 @@ export interface UpdateUserPreferencesInput {
 export async function updateUserPreferences(
   input: UpdateUserPreferencesInput,
 ): Promise<ApiResult<{ user: AuthUser }>> {
-  const sendRequest = () =>
-    fetch('/api/users/preferences', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(input),
-    });
-
-  let response = await sendRequest();
-
-  if (response.status === 401) {
-    const refreshResponse = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-    });
-
-    if (refreshResponse.ok) {
-      response = await sendRequest();
-    }
-  }
+  const response = await fetchWithRefresh('/api/users/preferences', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
 
   if (!response.ok) {
     return { ok: false, status: response.status };
@@ -137,40 +124,14 @@ export async function resetPassword(input: {
 }
 
 export async function fetchCurrentUserWithRefresh(): Promise<AuthUser | null> {
-  const meResponse = await fetch('/api/auth/me', {
+  const response = await fetchWithRefresh('/api/auth/me', {
     method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
   });
 
-  if (meResponse.ok) {
-    const data = (await meResponse.json()) as { user: AuthUser };
-    return data.user;
-  }
-
-  if (meResponse.status !== 401) {
+  if (!response.ok) {
     return null;
   }
 
-  const refreshResponse = await fetch('/api/auth/refresh', {
-    method: 'POST',
-    credentials: 'include',
-  });
-
-  if (!refreshResponse.ok) {
-    return null;
-  }
-
-  const retryMeResponse = await fetch('/api/auth/me', {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-  });
-
-  if (!retryMeResponse.ok) {
-    return null;
-  }
-
-  const data = (await retryMeResponse.json()) as { user: AuthUser };
+  const data = (await response.json()) as { user: AuthUser };
   return data.user;
 }

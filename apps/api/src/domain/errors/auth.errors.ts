@@ -21,7 +21,7 @@ export class WeakPasswordError extends DomainError {
 
 export class EmailAlreadyInUseError extends DomainError {
   constructor() {
-    super('An account with this email already exists');
+    super('A user with this email already exists');
   }
 }
 

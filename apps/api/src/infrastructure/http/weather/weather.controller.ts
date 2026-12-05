@@ -22,19 +22,14 @@ import {
 import { AccessTokenPayload } from '../../../domain/ports/token-service.port';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import {
+  LocationResponseDto,
+  toLocationResponse,
+} from '../mappers/location-response.mapper';
 import { GetWeatherDto } from './dto/get-weather.dto';
 import { SearchLocationsDto } from './dto/search-locations.dto';
 
-export interface LocationResponseDto {
-  id: string;
-  latKey: number;
-  lonKey: number;
-  lat: number;
-  lon: number;
-  name: string;
-  state: string | null;
-  country: string;
-}
+export type { LocationResponseDto };
 
 export interface WeatherLookupResponseDto {
   location: LocationResponseDto;
@@ -82,16 +77,7 @@ export class WeatherController {
       });
 
       return {
-        location: {
-          id: result.location.id,
-          latKey: result.location.latKey,
-          lonKey: result.location.lonKey,
-          lat: result.location.lat,
-          lon: result.location.lon,
-          name: result.location.name,
-          state: result.location.state,
-          country: result.location.country,
-        },
+        location: toLocationResponse(result.location),
         currentWeather: result.currentWeather,
         forecast: result.forecast,
       };

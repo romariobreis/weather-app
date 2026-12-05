@@ -14,7 +14,10 @@ import { SearchEntryNotFoundError } from '../../../domain/errors/history.errors'
 import { AccessTokenPayload } from '../../../domain/ports/token-service.port';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { LocationResponseDto } from '../weather/weather.controller';
+import {
+  LocationResponseDto,
+  toLocationResponse,
+} from '../mappers/location-response.mapper';
 
 export interface SearchEntryResponseDto {
   id: string;
@@ -26,16 +29,7 @@ function toSearchEntryResponseDto(entry: SearchEntry): SearchEntryResponseDto {
   return {
     id: entry.id,
     searchedAt: entry.searchedAt.toISOString(),
-    location: {
-      id: entry.location.id,
-      latKey: entry.location.latKey,
-      lonKey: entry.location.lonKey,
-      lat: entry.location.lat,
-      lon: entry.location.lon,
-      name: entry.location.name,
-      state: entry.location.state,
-      country: entry.location.country,
-    },
+    location: toLocationResponse(entry.location),
   };
 }
 

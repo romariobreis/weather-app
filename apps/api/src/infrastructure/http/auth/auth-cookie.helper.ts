@@ -36,6 +36,15 @@ export function setRefreshTokenCookie(
   });
 }
 
+export function clearRefreshTokenCookie(res: Response): void {
+  res.clearCookie(REFRESH_TOKEN_COOKIE, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isSecureCookie(),
+    path: '/api/auth',
+  });
+}
+
 export function clearAuthCookies(res: Response): void {
   res.clearCookie(ACCESS_TOKEN_COOKIE, {
     httpOnly: true,
@@ -43,12 +52,7 @@ export function clearAuthCookies(res: Response): void {
     secure: isSecureCookie(),
     path: '/',
   });
-  res.clearCookie(REFRESH_TOKEN_COOKIE, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isSecureCookie(),
-    path: '/api/auth',
-  });
+  clearRefreshTokenCookie(res);
 }
 
 export function setOAuthStateCookie(

@@ -75,7 +75,8 @@ describe('Auth & Sessions (HTTP seam)', () => {
       expect(accessCookie).toContain('HttpOnly');
       expect(accessCookie).toContain('SameSite=Lax');
       expect(accessCookie).toContain('Max-Age=900');
-      expect(refreshCookie).toBeUndefined();
+      expect(refreshCookie).toBeDefined();
+      expect(refreshCookie).toContain('refresh_token=;');
 
       const meResponse = await request(ctx.app.getHttpServer())
         .get('/api/auth/me')
@@ -162,6 +163,17 @@ describe('Auth & Sessions (HTTP seam)', () => {
         .expect(400);
     });
 
+    it('rejects whitespace-only name with 400 Bad Request', async () => {
+      await request(ctx.app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          name: '   ',
+          email: 'maria@example.com',
+          password: 'Strong1!Password',
+        })
+        .expect(400);
+    });
+
     it('returns 401 Unauthorized on GET /api/auth/me when unauthenticated', async () => {
       await request(ctx.app.getHttpServer()).get('/api/auth/me').expect(401);
     });
@@ -204,7 +216,8 @@ describe('Auth & Sessions (HTTP seam)', () => {
       expect(accessCookie).toContain('HttpOnly');
       expect(accessCookie).toContain('SameSite=Lax');
       expect(accessCookie).toContain('Max-Age=900');
-      expect(refreshCookie).toBeUndefined();
+      expect(refreshCookie).toBeDefined();
+      expect(refreshCookie).toContain('refresh_token=;');
 
       const cookieHeader = toCookieHeader(setCookies);
 
@@ -244,6 +257,53 @@ describe('Auth & Sessions (HTTP seam)', () => {
       expect(refreshCookie).toContain('HttpOnly');
       expect(refreshCookie).toContain('SameSite=Lax');
       expect(refreshCookie).toContain('Max-Age=86400');
+    });
+
+    it('clears and revokes an existing refresh_token cookie when logging in again with rememberMe: false', async () => {
+      const rememberLogin = await request(ctx.app.getHttpServer())
+        .post('/api/auth/login')
+        .send({
+          email: 'maria@example.com',
+          password: 'Strong1!Password',
+          rememberMe: true,
+        })
+        .expect(200);
+
+      const rememberCookies = getSetCookies(rememberLogin.headers);
+      const oldRefreshCookie = extractCookie(rememberCookies, 'refresh_token');
+      expect(oldRefreshCookie).toBeDefined();
+      expect(oldRefreshCookie).toContain('Max-Age=86400');
+
+      const oldCookieHeader = toCookieHeader(rememberCookies);
+
+      const nonRememberLogin = await request(ctx.app.getHttpServer())
+        .post('/api/auth/login')
+        .set('Cookie', oldCookieHeader)
+        .send({
+          email: 'maria@example.com',
+          password: 'Strong1!Password',
+          rememberMe: false,
+        })
+        .expect(200);
+
+      const newCookies = getSetCookies(nonRememberLogin.headers);
+      const clearedRefreshCookie = extractCookie(newCookies, 'refresh_token');
+      expect(clearedRefreshCookie).toBeDefined();
+      expect(clearedRefreshCookie).toContain('refresh_token=;');
+
+      // Advance past the 15-minute access token expiry
+      clock.advanceMinutes(16);
+
+      await request(ctx.app.getHttpServer())
+        .get('/api/auth/me')
+        .set('Cookie', toCookieHeader(newCookies))
+        .expect(401);
+
+      // Even if the stale refresh cookie were replayed, its RefreshSession was revoked
+      await request(ctx.app.getHttpServer())
+        .post('/api/auth/refresh')
+        .set('Cookie', oldCookieHeader)
+        .expect(401);
     });
 
     it('rejects wrong password and unknown email with 401 Unauthorized', async () => {

@@ -1,3 +1,4 @@
+import { fetchWithRefresh } from './api-client';
 import type { ApiResult } from './auth-client';
 import type { Locale } from './i18n/constants';
 import type { TemperatureUnit } from './preferences';
@@ -81,32 +82,6 @@ export interface FetchWeatherParams {
   country?: string;
 }
 
-async function fetchWithRefresh(
-  url: string,
-  signal?: AbortSignal,
-): Promise<Response> {
-  const send = () =>
-    fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-      cache: 'no-store',
-      signal,
-    });
-
-  let response = await send();
-  if (response.status === 401) {
-    const refreshResponse = await fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-      signal,
-    });
-    if (refreshResponse.ok) {
-      response = await send();
-    }
-  }
-  return response;
-}
-
 export async function searchLocations(
   query: string,
   signal?: AbortSignal,
@@ -114,7 +89,7 @@ export async function searchLocations(
   const params = new URLSearchParams({ q: query });
   const response = await fetchWithRefresh(
     `/api/weather/search?${params.toString()}`,
-    signal,
+    { method: 'GET', signal },
   );
 
   if (!response.ok) {
@@ -147,7 +122,7 @@ export async function fetchWeatherForLocation(
 
   const response = await fetchWithRefresh(
     `/api/weather?${params.toString()}`,
-    signal,
+    { method: 'GET', signal },
   );
 
   if (!response.ok) {

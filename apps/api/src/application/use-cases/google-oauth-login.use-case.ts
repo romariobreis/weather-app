@@ -1,20 +1,13 @@
 import { User } from '../../domain/entities/user.entity';
 import { GoogleOAuthError } from '../../domain/errors/auth.errors';
-import {
-  computeAccessTokenExpiresAt,
-  computeRefreshSessionExpiresAt,
-  REFRESH_SESSION_TTL_MS,
-} from '../../domain/policies/session-policy';
-import { Clock } from '../../domain/ports/clock.port';
 import { GoogleOAuthProvider } from '../../domain/ports/google-oauth-provider.port';
-import { RefreshSessionRepository } from '../../domain/ports/refresh-session.repository.port';
-import {
-  SignedAccessToken,
-  TokenService,
-} from '../../domain/ports/token-service.port';
+import { SignedAccessToken } from '../../domain/ports/token-service.port';
 import { UserRepository } from '../../domain/ports/user.repository.port';
 import { Email } from '../../domain/value-objects/email.vo';
-import { IssuedRefreshToken } from './login-user.use-case';
+import {
+  IssuedRefreshToken,
+  IssueSessionService,
+} from '../services/issue-session.service';
 
 export interface GoogleOAuthLoginInput {
   code: string;
@@ -31,9 +24,7 @@ export class GoogleOAuthLoginUseCase {
   constructor(
     private readonly googleOAuthProvider: GoogleOAuthProvider,
     private readonly userRepository: UserRepository,
-    private readonly refreshSessionRepository: RefreshSessionRepository,
-    private readonly tokenService: TokenService,
-    private readonly clock: Clock,
+    private readonly issueSessionService: IssueSessionService,
   ) {}
 
   async execute(input: GoogleOAuthLoginInput): Promise<GoogleOAuthLoginResult> {
@@ -81,32 +72,10 @@ export class GoogleOAuthLoginUseCase {
       }
     }
 
-    const now = this.clock.now();
-    const accessExpiresAt = computeAccessTokenExpiresAt(now);
-    const accessToken = this.tokenService.signAccessToken(
-      { sub: user.id, email: user.email },
-      now,
-      accessExpiresAt,
+    const { accessToken, refreshToken } = await this.issueSessionService.issue(
+      user,
+      input.rememberMe,
     );
-
-    let refreshToken: IssuedRefreshToken | null = null;
-    if (input.rememberMe) {
-      const rawRefreshToken = this.tokenService.generateOpaqueToken();
-      const tokenHash = this.tokenService.hashOpaqueToken(rawRefreshToken);
-      const refreshExpiresAt = computeRefreshSessionExpiresAt(now);
-
-      await this.refreshSessionRepository.create({
-        userId: user.id,
-        tokenHash,
-        expiresAt: refreshExpiresAt,
-      });
-
-      refreshToken = {
-        token: rawRefreshToken,
-        expiresAt: refreshExpiresAt,
-        maxAgeMs: REFRESH_SESSION_TTL_MS,
-      };
-    }
 
     return { user, accessToken, refreshToken };
   }

@@ -93,6 +93,14 @@ export class GetWeatherForLocationUseCase {
     coords: Coordinates,
     input: GetWeatherForLocationInput,
   ): Promise<Location> {
+    const existing = await this.locationRepository.findByKey(
+      coords.latKey,
+      coords.lonKey,
+    );
+    if (existing) {
+      return existing;
+    }
+
     const suppliedName = input.name?.trim();
     const suppliedCountry = input.country?.trim();
     const suppliedState = input.state?.trim() || null;
@@ -107,14 +115,6 @@ export class GetWeatherForLocationUseCase {
         state: suppliedState,
         country: suppliedCountry,
       });
-    }
-
-    const existing = await this.locationRepository.findByKey(
-      coords.latKey,
-      coords.lonKey,
-    );
-    if (existing) {
-      return existing;
     }
 
     const reversed = await this.weatherProvider.reverseGeocode(

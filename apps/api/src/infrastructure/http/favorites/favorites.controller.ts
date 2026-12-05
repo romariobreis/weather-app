@@ -28,7 +28,10 @@ import {
 import { AccessTokenPayload } from '../../../domain/ports/token-service.port';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { LocationResponseDto } from '../weather/weather.controller';
+import {
+  LocationResponseDto,
+  toLocationResponse,
+} from '../mappers/location-response.mapper';
 import { AddFavoriteDto } from './dto/add-favorite.dto';
 import { ReorderFavoritesDto } from './dto/reorder-favorites.dto';
 
@@ -48,16 +51,7 @@ function toFavoriteResponseDto(
     locationId: favorite.locationId,
     position: favorite.position,
     createdAt: favorite.createdAt.toISOString(),
-    location: {
-      id: favorite.location.id,
-      latKey: favorite.location.latKey,
-      lonKey: favorite.location.lonKey,
-      lat: favorite.location.lat,
-      lon: favorite.location.lon,
-      name: favorite.location.name,
-      state: favorite.location.state,
-      country: favorite.location.country,
-    },
+    location: toLocationResponse(favorite.location),
   };
 }
 
