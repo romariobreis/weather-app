@@ -207,7 +207,7 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   );
 
   const handleSessionExpired = React.useCallback(() => {
-    router.replace('/login');
+    router.replace('/login?reason=session_expired');
   }, [router]);
 
   const clearUndoTimer = React.useCallback(() => {

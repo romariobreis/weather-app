@@ -2,20 +2,35 @@
 
 import { CheckCircle2, Circle } from 'lucide-react';
 import type { AuthDictionary } from '@/lib/i18n/auth-dictionaries';
-import type { PasswordCheckResult } from '@/lib/password-rules';
+import {
+  evaluatePasswordStrength,
+  type PasswordCheckResult,
+} from '@/lib/password-rules';
 import { cn } from '@/lib/utils';
 
-interface PasswordChecklistProps {
-  checks: PasswordCheckResult;
-  hasInput: boolean;
-  labels: AuthDictionary['passwordChecklist'];
+export interface PasswordChecklistProps {
+  password?: string;
+  checks?: PasswordCheckResult;
+  hasInput?: boolean;
+  labels: AuthDictionary['passwordChecklist'] & {
+    metSr?: string;
+    unmetSr?: string;
+  };
+  id?: string;
 }
 
 export function PasswordChecklist({
-  checks,
-  hasInput,
+  password = '',
+  checks: providedChecks,
+  hasInput: providedHasInput,
   labels,
+  id,
 }: PasswordChecklistProps) {
+  const checks = providedChecks ?? evaluatePasswordStrength(password);
+  const hasInput = providedHasInput ?? password.length > 0;
+  const metSr = labels.metSr ?? 'Requirement met:';
+  const unmetSr = labels.unmetSr ?? 'Requirement not met:';
+
   const items = [
     { key: 'minLength', label: labels.minLength, met: checks.minLength },
     { key: 'uppercase', label: labels.uppercase, met: checks.uppercase },
@@ -24,40 +39,43 @@ export function PasswordChecklist({
   ] as const;
 
   const strengthLabel = labels.strengthLabels[checks.passedCount];
+
   const barColor =
     checks.passedCount === 4
-      ? 'bg-emerald-400'
+      ? 'bg-emerald-600 dark:bg-emerald-400'
       : checks.passedCount === 3
-        ? 'bg-sky-400'
+        ? 'bg-sky-600 dark:bg-sky-400'
         : checks.passedCount === 2
-          ? 'bg-amber-400'
-          : 'bg-rose-400';
+          ? 'bg-amber-500 dark:bg-amber-400'
+          : 'bg-rose-600 dark:bg-rose-500';
+
+  const strengthTextColor =
+    checks.passedCount === 4
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : checks.passedCount === 3
+        ? 'text-sky-700 dark:text-sky-400'
+        : checks.passedCount === 2
+          ? 'text-amber-700 dark:text-amber-300'
+          : 'text-rose-700 dark:text-rose-400';
 
   return (
-    <div
-      className="rounded-xl border border-border/80 bg-secondary/40 p-3.5"
-      aria-live="polite"
-    >
+    <div id={id} className="space-y-3 border-t border-border/70 pt-3.5">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="font-medium text-foreground">{labels.title}</span>
-        {hasInput && (
-          <span
-            className={cn(
-              'font-medium',
-              checks.passedCount === 4
-                ? 'text-emerald-400'
-                : checks.passedCount >= 2
-                  ? 'text-amber-300'
-                  : 'text-rose-400',
-            )}
-          >
-            {strengthLabel}
-          </span>
-        )}
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          className={cn(
+            'font-medium',
+            hasInput ? strengthTextColor : 'sr-only',
+          )}
+        >
+          {hasInput ? strengthLabel : ''}
+        </span>
       </div>
 
       {/* 4-segment visual strength meter */}
-      <div className="mt-2.5 grid grid-cols-4 gap-1.5" aria-hidden="true">
+      <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
         {[1, 2, 3, 4].map((segment) => (
           <div
             key={segment}
@@ -71,20 +89,29 @@ export function PasswordChecklist({
         ))}
       </div>
 
-      <ul className="mt-3 space-y-1.5 text-xs">
+      <ul className="space-y-1.5 text-xs">
         {items.map((item) => (
           <li
             key={item.key}
             className={cn(
               'flex items-center gap-2 transition-colors',
-              item.met ? 'text-emerald-400' : 'text-muted-foreground',
+              item.met
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-muted-foreground',
             )}
           >
             {item.met ? (
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              />
             ) : (
-              <Circle className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+              <Circle
+                className="h-3.5 w-3.5 shrink-0 opacity-60"
+                aria-hidden="true"
+              />
             )}
+            <span className="sr-only">{item.met ? metSr : unmetSr} </span>
             <span>{item.label}</span>
           </li>
         ))}

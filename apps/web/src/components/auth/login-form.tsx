@@ -3,38 +3,100 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, LogIn } from 'lucide-react';
+import { AlertCircle, Info, Loader2, LogIn } from 'lucide-react';
+import { GoogleOAuthButton } from '@/components/auth/google-oauth-button';
+import { PasswordInput } from '@/components/auth/password-input';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { loginUser } from '@/lib/auth-client';
 import type { AuthDictionary } from '@/lib/i18n/auth-dictionaries';
 import { isValidEmailFormat } from '@/lib/password-rules';
+import { cn } from '@/lib/utils';
 
 interface LoginFormProps {
   dict: AuthDictionary;
   initialError?: string | null;
+  initialSessionExpired?: boolean;
 }
 
-export function LoginForm({ dict, initialError = null }: LoginFormProps) {
+export function LoginForm({
+  dict,
+  initialError = null,
+  initialSessionExpired = false,
+}: LoginFormProps) {
   const router = useRouter();
+  const emailRef = React.useRef<HTMLInputElement>(null);
+  const passwordRef = React.useRef<HTMLInputElement>(null);
+
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [rememberMe, setRememberMe] = React.useState(false);
   const [error, setError] = React.useState<string | null>(initialError);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [isGoogleRedirecting, setIsGoogleRedirecting] = React.useState(false);
+  const [emailTouched, setEmailTouched] = React.useState(false);
+  const [passwordTouched, setPasswordTouched] = React.useState(false);
+  const [hasSubmitted, setHasSubmitted] = React.useState(false);
 
-  const isFormValid = isValidEmailFormat(email) && password.length > 0;
+  function getEmailError(value: string): string | null {
+    if (value.trim().length === 0) {
+      return dict.validation.emailRequired;
+    }
+    if (!isValidEmailFormat(value)) {
+      return dict.validation.emailInvalid;
+    }
+    return null;
+  }
+
+  function getPasswordError(value: string): string | null {
+    if (value.length === 0) {
+      return dict.validation.passwordRequired;
+    }
+    return null;
+  }
+
+  const emailError =
+    emailTouched || hasSubmitted ? getEmailError(email) : null;
+  const passwordError =
+    passwordTouched || hasSubmitted ? getPasswordError(password) : null;
+
+  function handleEmailChange(event: React.ChangeEvent<HTMLInputElement>) {
+    setEmail(event.target.value);
+    if (error) {
+      setError(null);
+    }
+  }
+
+  function handlePasswordChange(event: React.ChangeEvent<HTMLInputElement>) {
+    setPassword(event.target.value);
+    if (error) {
+      setError(null);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isFormValid || isSubmitting) {
+    if (isSubmitting || isGoogleRedirecting) {
+      return;
+    }
+
+    setHasSubmitted(true);
+    const nextEmailError = getEmailError(email);
+    const nextPasswordError = getPasswordError(password);
+
+    if (nextEmailError) {
+      emailRef.current?.focus();
+      return;
+    }
+
+    if (nextPasswordError) {
+      passwordRef.current?.focus();
       return;
     }
 
@@ -66,16 +128,12 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
     }
   }
 
-  function handleGoogleSignIn() {
-    window.location.assign(
-      `/api/auth/google?rememberMe=${rememberMe ? 'true' : 'false'}`,
-    );
-  }
-
   return (
-    <Card className="border-border/80 bg-card/90 shadow-xl">
+    <Card className="border-border bg-card shadow-sm">
       <CardHeader className="space-y-1.5">
-        <CardTitle className="text-2xl">{dict.login.title}</CardTitle>
+        <h1 className="font-display text-2xl font-semibold leading-none tracking-tight text-card-foreground">
+          {dict.login.title}
+        </h1>
         <CardDescription>{dict.login.subtitle}</CardDescription>
       </CardHeader>
 
@@ -84,13 +142,26 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"
+              className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive dark:text-rose-200"
             >
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-rose-400"
+                className="mt-0.5 h-4 w-4 shrink-0 text-destructive dark:text-rose-300"
                 aria-hidden="true"
               />
               <span>{error}</span>
+            </div>
+          )}
+
+          {initialSessionExpired && !error && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-primary/35 bg-primary/10 p-3 text-sm text-foreground"
+            >
+              <Info
+                className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span>{dict.login.sessionExpiredNotice}</span>
             </div>
           )}
 
@@ -102,6 +173,7 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
               {dict.login.emailLabel}
             </label>
             <Input
+              ref={emailRef}
               id="login-email"
               name="email"
               type="email"
@@ -109,8 +181,23 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
               required
               placeholder={dict.login.emailPlaceholder}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={handleEmailChange}
+              onBlur={() => setEmailTouched(true)}
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? 'login-email-error' : undefined}
+              className={cn(
+                'h-11 text-base sm:h-10 sm:text-sm',
+                emailError && 'border-destructive focus-visible:ring-destructive',
+              )}
             />
+            {emailError && (
+              <p
+                id="login-email-error"
+                className="text-xs font-medium text-destructive dark:text-rose-300"
+              >
+                {emailError}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -123,43 +210,57 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
               </label>
               <Link
                 href="/forgot-password"
-                className="text-xs font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 items-center rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:min-h-0"
               >
                 {dict.login.forgotPassword}
               </Link>
             </div>
-            <Input
+            <PasswordInput
+              ref={passwordRef}
               id="login-password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
               placeholder={dict.login.passwordPlaceholder}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={handlePasswordChange}
+              onBlur={() => setPasswordTouched(true)}
+              showLabel={dict.showPassword}
+              hideLabel={dict.hidePassword}
+              hasError={Boolean(passwordError)}
+              aria-invalid={Boolean(passwordError)}
+              aria-describedby={
+                passwordError ? 'login-password-error' : undefined
+              }
             />
+            {passwordError && (
+              <p
+                id="login-password-error"
+                className="text-xs font-medium text-destructive dark:text-rose-300"
+              >
+                {passwordError}
+              </p>
+            )}
           </div>
 
-          <div className="rounded-xl border border-border/70 bg-secondary/35 p-3">
+          <div className="flex items-start gap-3 pt-1">
+            <input
+              id="login-remember-me"
+              name="rememberMe"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            />
             <label
               htmlFor="login-remember-me"
-              className="flex cursor-pointer items-start gap-2.5"
+              className="cursor-pointer space-y-0.5"
             >
-              <input
-                id="login-remember-me"
-                name="rememberMe"
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-border bg-background text-primary focus:ring-2 focus:ring-ring"
-              />
-              <span className="space-y-0.5">
-                <span className="block text-sm font-medium text-foreground">
-                  {dict.login.rememberMeLabel}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {dict.login.rememberMeHint}
-                </span>
+              <span className="block text-sm font-medium text-foreground">
+                {dict.login.rememberMeLabel}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {dict.login.rememberMeHint}
               </span>
             </label>
           </div>
@@ -168,9 +269,14 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
             type="submit"
             className="w-full"
             size="lg"
-            disabled={!isFormValid || isSubmitting}
+            disabled={isSubmitting || isGoogleRedirecting}
+            aria-busy={isSubmitting}
           >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
+            {isSubmitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+            )}
             <span>
               {isSubmitting ? dict.login.submitting : dict.login.submit}
             </span>
@@ -185,45 +291,20 @@ export function LoginForm({ dict, initialError = null }: LoginFormProps) {
           <div className="h-px flex-1 bg-border/80" />
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="w-full"
+        <GoogleOAuthButton
+          label={dict.login.continueWithGoogle}
+          redirectingLabel={dict.redirectingToGoogle}
+          rememberMe={rememberMe}
           disabled={isSubmitting}
-          onClick={handleGoogleSignIn}
-        >
-          <svg
-            className="h-4 w-4"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.29 14.29a7.2 7.2 0 0 1 0-4.58v-3.1H1.29a12 12 0 0 0 0 10.78l4-3.1Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l4 3.1c.94-2.84 3.59-4.95 6.71-4.95Z"
-            />
-          </svg>
-          <span>{dict.login.continueWithGoogle}</span>
-        </Button>
+          isRedirecting={isGoogleRedirecting}
+          onRedirectStart={() => setIsGoogleRedirecting(true)}
+        />
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           {dict.login.noAccount}{' '}
           <Link
             href="/register"
-            className="font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:min-h-0"
           >
             {dict.login.createAccountLink}
           </Link>
