@@ -1,3 +1,6 @@
+import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/space-grotesk';
 import type { Metadata } from 'next';
 import { getLandingDictionary } from '@/lib/i18n/dictionaries';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -32,7 +35,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-foreground"
+        className="min-h-screen bg-background text-foreground selection:bg-primary/25 selection:text-foreground"
         suppressHydrationWarning
       >
         {children}
