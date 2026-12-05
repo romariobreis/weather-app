@@ -1,0 +1,1 @@
+export const MAX_FAVORITE_LOCATIONS = 20;
