@@ -36,6 +36,7 @@ model User {
   refreshSessions     RefreshSession[]
   passwordResetTokens PasswordResetToken[]
   favoriteLocations   FavoriteLocation[]
+  searchEntries       SearchEntry[]
 }
 
 model RefreshSession {
@@ -73,6 +74,7 @@ model Location {
   country           String
   createdAt         DateTime           @default(now())
   favoriteLocations FavoriteLocation[]
+  searchEntries     SearchEntry[]
 
   @@unique([latKey, lonKey])
 }
@@ -88,4 +90,16 @@ model FavoriteLocation {
 
   @@unique([userId, locationId])
   @@index([userId, position])
+}
+
+model SearchEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  searchedAt DateTime @default(now())
+
+  @@unique([userId, locationId])
+  @@index([userId, searchedAt])
 }

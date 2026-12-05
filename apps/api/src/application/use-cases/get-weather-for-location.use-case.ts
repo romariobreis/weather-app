@@ -11,6 +11,7 @@ import { UserRepository } from '../../domain/ports/user.repository.port';
 import { WeatherCache } from '../../domain/ports/weather-cache.port';
 import { WeatherProvider } from '../../domain/ports/weather-provider.port';
 import { Coordinates } from '../../domain/value-objects/coordinates.vo';
+import { RecordSearchEntryUseCase } from './record-search-entry.use-case';
 
 export interface GetWeatherForLocationInput {
   userId: string;
@@ -34,6 +35,7 @@ export class GetWeatherForLocationUseCase {
     private readonly locationRepository: LocationRepository,
     private readonly weatherProvider: WeatherProvider,
     private readonly weatherCache: WeatherCache,
+    private readonly recordSearchEntryUseCase: RecordSearchEntryUseCase,
   ) {}
 
   async execute(
@@ -71,6 +73,13 @@ export class GetWeatherForLocationUseCase {
         lang,
       );
       this.weatherCache.setForecast(cacheKey, forecast);
+    }
+
+    if (input.source === 'search') {
+      await this.recordSearchEntryUseCase.execute({
+        userId: user.id,
+        locationId: location.id,
+      });
     }
 
     return {
