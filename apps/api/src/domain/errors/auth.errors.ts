@@ -48,3 +48,9 @@ export class InvalidPasswordResetTokenError extends DomainError {
     super('Password reset token is invalid or expired');
   }
 }
+
+export class GoogleOAuthError extends DomainError {
+  constructor(message = 'Google OAuth authentication failed') {
+    super(message);
+  }
+}

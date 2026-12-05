@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { GetCurrentUserUseCase } from '../../../application/use-cases/get-current-user.use-case';
+import { GoogleOAuthLoginUseCase } from '../../../application/use-cases/google-oauth-login.use-case';
 import { LoginUserUseCase } from '../../../application/use-cases/login-user.use-case';
 import { LogoutUserUseCase } from '../../../application/use-cases/logout-user.use-case';
 import { RefreshSessionUseCase } from '../../../application/use-cases/refresh-session.use-case';
@@ -11,6 +12,10 @@ import {
   EMAIL_SENDER_PORT,
   EmailSender,
 } from '../../../domain/ports/email-sender.port';
+import {
+  GOOGLE_OAUTH_PROVIDER_PORT,
+  GoogleOAuthProvider,
+} from '../../../domain/ports/google-oauth-provider.port';
 import {
   PASSWORD_HASHER_PORT,
   PasswordHasher,
@@ -32,6 +37,7 @@ import {
   UserRepository,
 } from '../../../domain/ports/user.repository.port';
 import { ResendEmailSenderAdapter } from '../../email/resend-email-sender.adapter';
+import { GoogleOAuthProviderAdapter } from '../../oauth/google-oauth-provider.adapter';
 import { PrismaPasswordResetTokenRepository } from '../../persistence/prisma/prisma-password-reset-token.repository';
 import { PrismaRefreshSessionRepository } from '../../persistence/prisma/prisma-refresh-session.repository';
 import { PrismaUserRepository } from '../../persistence/prisma/prisma-user.repository';
@@ -66,6 +72,10 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     {
       provide: TOKEN_SERVICE_PORT,
       useClass: JwtTokenServiceAdapter,
+    },
+    {
+      provide: GOOGLE_OAUTH_PROVIDER_PORT,
+      useClass: GoogleOAuthProviderAdapter,
     },
     {
       provide: RegisterUserUseCase,
@@ -108,6 +118,30 @@ import { JwtAuthGuard } from './jwt-auth.guard';
         USER_REPOSITORY_PORT,
         REFRESH_SESSION_REPOSITORY_PORT,
         PASSWORD_HASHER_PORT,
+        TOKEN_SERVICE_PORT,
+        CLOCK_PORT,
+      ],
+    },
+    {
+      provide: GoogleOAuthLoginUseCase,
+      useFactory: (
+        googleOAuthProvider: GoogleOAuthProvider,
+        userRepository: UserRepository,
+        refreshSessionRepository: RefreshSessionRepository,
+        tokenService: TokenService,
+        clock: Clock,
+      ): GoogleOAuthLoginUseCase =>
+        new GoogleOAuthLoginUseCase(
+          googleOAuthProvider,
+          userRepository,
+          refreshSessionRepository,
+          tokenService,
+          clock,
+        ),
+      inject: [
+        GOOGLE_OAUTH_PROVIDER_PORT,
+        USER_REPOSITORY_PORT,
+        REFRESH_SESSION_REPOSITORY_PORT,
         TOKEN_SERVICE_PORT,
         CLOCK_PORT,
       ],
