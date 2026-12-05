@@ -99,6 +99,43 @@ export async function updateUserPreferences(
   return { ok: true, status: response.status, data };
 }
 
+export async function requestPasswordReset(input: {
+  email: string;
+}): Promise<ApiResult<{ message: string }>> {
+  const response = await fetch('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: response.status };
+  }
+
+  const data = (await response.json()) as { message: string };
+  return { ok: true, status: response.status, data };
+}
+
+export async function resetPassword(input: {
+  token: string;
+  password: string;
+}): Promise<ApiResult<{ message: string }>> {
+  const response = await fetch('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    return { ok: false, status: response.status };
+  }
+
+  const data = (await response.json()) as { message: string };
+  return { ok: true, status: response.status, data };
+}
+
 export async function fetchCurrentUserWithRefresh(): Promise<AuthUser | null> {
   const meResponse = await fetch('/api/auth/me', {
     method: 'GET',

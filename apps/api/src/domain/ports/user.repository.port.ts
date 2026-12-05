@@ -23,9 +23,12 @@ export interface UpdateUserPreferencesInput {
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
+  findByGoogleId(googleId: string): Promise<User | null>;
   create(input: CreateUserInput): Promise<User>;
   updatePreferences(
     userId: string,
     input: UpdateUserPreferencesInput,
   ): Promise<User>;
+  updatePasswordHash(userId: string, passwordHash: string): Promise<void>;
+  linkGoogleId(userId: string, googleId: string): Promise<User>;
 }

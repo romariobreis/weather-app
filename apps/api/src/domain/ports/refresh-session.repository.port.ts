@@ -14,4 +14,5 @@ export interface RefreshSessionRepository {
   create(input: CreateRefreshSessionInput): Promise<RefreshSession>;
   findByTokenHash(tokenHash: string): Promise<RefreshSession | null>;
   revokeByTokenHash(tokenHash: string, revokedAt: Date): Promise<void>;
+  revokeAllForUser(userId: string, revokedAt: Date): Promise<void>;
 }

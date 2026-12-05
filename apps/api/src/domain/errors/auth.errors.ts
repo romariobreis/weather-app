@@ -42,3 +42,15 @@ export class UserNotFoundError extends DomainError {
     super('User not found');
   }
 }
+
+export class InvalidPasswordResetTokenError extends DomainError {
+  constructor() {
+    super('Password reset token is invalid or expired');
+  }
+}
+
+export class GoogleOAuthError extends DomainError {
+  constructor(message = 'Google OAuth authentication failed') {
+    super(message);
+  }
+}
