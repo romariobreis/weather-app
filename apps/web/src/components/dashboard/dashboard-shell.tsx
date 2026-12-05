@@ -3,14 +3,34 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CloudSun, Loader2, LogOut, User as UserIcon } from 'lucide-react';
+import {
+  AlertCircle,
+  CloudSun,
+  Loader2,
+  LogOut,
+  Menu,
+  RotateCcw,
+  Search,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import { EmptyWeatherState } from '@/components/dashboard/empty-weather-state';
 import { FavoritesPanel } from '@/components/dashboard/favorites-panel';
 import { LocationSearchBar } from '@/components/dashboard/location-search-bar';
-import { PreferenceControls } from '@/components/dashboard/preference-controls';
+import {
+  PreferenceControls,
+  type PreferenceSavingState,
+} from '@/components/dashboard/preference-controls';
 import { RecentSearchesPanel } from '@/components/dashboard/recent-searches-panel';
 import { WeatherPanel } from '@/components/dashboard/weather-panel';
 import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { onSessionExpired } from '@/lib/api-client';
 import {
   type AuthUser,
@@ -46,6 +66,7 @@ import {
 import {
   type FetchWeatherParams,
   fetchWeatherForLocation,
+  formatLocationLabel,
   type LocationSuggestion,
   type WeatherLookupResponse,
 } from '@/lib/weather-client';
@@ -54,13 +75,89 @@ interface DashboardShellProps {
   dict: AuthDictionary;
 }
 
+interface UndoFavoriteState {
+  favorite: FavoriteLocationItem;
+  wasPrimary: boolean;
+}
+
+function WeatherLoadingSkeleton({ label }: { label: string }) {
+  return (
+    <div className="space-y-6" role="status" aria-busy="true" aria-label={label}>
+      <span className="sr-only">{label}</span>
+
+      <Card className="overflow-hidden border-border/80 bg-card/90">
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-2">
+              <div className="h-7 w-52 animate-pulse rounded-lg bg-muted" />
+              <div className="h-4 w-40 animate-pulse rounded bg-muted/80" />
+            </div>
+            <div className="h-9 w-32 animate-pulse rounded-lg bg-muted" />
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="h-20 w-20 shrink-0 animate-pulse rounded-2xl bg-muted" />
+              <div className="space-y-2.5">
+                <div className="h-12 w-28 animate-pulse rounded-lg bg-muted" />
+                <div className="h-4 w-36 animate-pulse rounded bg-muted/80" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/70 bg-border/60 sm:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="space-y-2 bg-card/95 px-3.5 py-2.5">
+                  <div className="h-3.5 w-16 animate-pulse rounded bg-muted/80" />
+                  <div className="h-4 w-14 animate-pulse rounded bg-muted" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/80 bg-card/90">
+        <CardHeader>
+          <div className="h-5 w-40 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-64 animate-pulse rounded bg-muted/80" />
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-secondary/30 p-3.5"
+              >
+                <div className="space-y-1.5">
+                  <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-12 animate-pulse rounded bg-muted/80" />
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-11 w-11 shrink-0 animate-pulse rounded-xl bg-muted" />
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-10 animate-pulse rounded bg-muted" />
+                    <div className="h-3 w-8 animate-pulse rounded bg-muted/80" />
+                  </div>
+                </div>
+                <div className="h-3 w-20 animate-pulse rounded bg-muted/80" />
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const router = useRouter();
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [dict, setDict] = React.useState<AuthDictionary>(initialDict);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
-  const [isSavingPreference, setIsSavingPreference] = React.useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+  const [savingKeys, setSavingKeys] = React.useState<PreferenceSavingState>({});
   const [preferenceError, setPreferenceError] = React.useState<string | null>(
     null,
   );
@@ -75,11 +172,14 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const [weatherError, setWeatherError] = React.useState<string | null>(null);
 
   const [favorites, setFavorites] = React.useState<FavoriteLocationItem[]>([]);
-  const [isLoadingFavorites, setIsLoadingFavorites] = React.useState(false);
+  const [isLoadingFavorites, setIsLoadingFavorites] = React.useState(true);
   const [isMutatingFavorites, setIsMutatingFavorites] = React.useState(false);
   const [favoritesError, setFavoritesError] = React.useState<string | null>(
     null,
   );
+  const [undoFavorite, setUndoFavorite] =
+    React.useState<UndoFavoriteState | null>(null);
+  const [isRestoringFavorite, setIsRestoringFavorite] = React.useState(false);
 
   const [historyEntries, setHistoryEntries] = React.useState<SearchEntryItem[]>(
     [],
@@ -90,7 +190,11 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     string | null
   >(null);
   const [historyError, setHistoryError] = React.useState<string | null>(null);
+
   const hasInitiatedWeatherRef = React.useRef(false);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const headerRef = React.useRef<HTMLElement | null>(null);
+  const undoTimerRef = React.useRef<number | null>(null);
 
   const activeLocale = user ? userLanguageToLocale(user.language) : 'pt-BR';
   const weatherDict = React.useMemo(
@@ -105,6 +209,59 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   const handleSessionExpired = React.useCallback(() => {
     router.replace('/login');
   }, [router]);
+
+  const clearUndoTimer = React.useCallback(() => {
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleUndoFavorite = React.useCallback(
+    (favorite: FavoriteLocationItem, wasPrimary: boolean) => {
+      clearUndoTimer();
+      setUndoFavorite({ favorite, wasPrimary });
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoFavorite(null);
+        undoTimerRef.current = null;
+      }, 6000);
+    },
+    [clearUndoTimer],
+  );
+
+  React.useEffect(() => {
+    return () => {
+      clearUndoTimer();
+    };
+  }, [clearUndoTimer]);
+
+  React.useEffect(() => {
+    if (!isMobileMenuOpen) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    }
+
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      ) {
+        setIsMobileMenuOpen(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleOutsideClick);
+    };
+  }, [isMobileMenuOpen]);
 
   React.useEffect(() => {
     if (!user) {
@@ -154,24 +311,67 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   React.useEffect(() => {
     let active = true;
 
-    async function loadSession() {
+    async function loadInitialWeather(
+      params: FetchWeatherParams,
+      loadErrorMessage: string,
+    ) {
+      hasInitiatedWeatherRef.current = true;
+      setLastLookup(params);
+      setIsLoadingWeather(true);
+      setWeatherError(null);
       try {
-        const currentUser = await fetchCurrentUserWithRefresh();
+        const result = await fetchWeatherForLocation(params);
         if (!active) {
           return;
         }
-        if (!currentUser) {
-          router.replace('/login');
+        if (!result.ok || !result.data) {
+          if (result.status === 401) {
+            router.replace('/login');
+            return;
+          }
+          setWeatherError(loadErrorMessage);
           return;
         }
-        const locale = userLanguageToLocale(currentUser.language);
-        const localeWeatherDict = getWeatherDictionary(locale);
-        setDict(getAuthDictionary(locale));
-        syncLanguageCookie(locale);
-        applyThemePreference(currentUser.theme);
+        setWeatherData(result.data);
+      } catch {
+        if (active) {
+          setWeatherError(loadErrorMessage);
+        }
+      } finally {
+        if (active) {
+          setIsLoadingWeather(false);
+        }
+      }
+    }
 
-        setIsLoadingFavorites(true);
-        let primaryFavorite: FavoriteLocationItem | undefined;
+    async function loadSession() {
+      const currentUser = await fetchCurrentUserWithRefresh();
+      if (!active) {
+        return;
+      }
+      if (!currentUser) {
+        router.replace('/login');
+        return;
+      }
+
+      const locale = userLanguageToLocale(currentUser.language);
+      const localeWeatherDict = getWeatherDictionary(locale);
+      const localeHistoryDict = getHistoryDictionary(locale);
+
+      setDict(getAuthDictionary(locale));
+      syncLanguageCookie(locale);
+      applyThemePreference(currentUser.theme);
+
+      // Paint the dashboard shell immediately once auth resolves
+      setUser(currentUser);
+      setIsLoading(false);
+
+      setIsLoadingFavorites(true);
+      setIsLoadingHistory(true);
+
+      let loadedHistory: SearchEntryItem[] = [];
+
+      const favoritesTask = (async () => {
         try {
           const favResult = await fetchFavoriteLocations();
           if (!active) {
@@ -183,13 +383,25 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
               return;
             }
             setFavoritesError(localeWeatherDict.favoritesLoadError);
-          } else {
-            const loadedFavorites = favResult.data.favorites;
-            setFavorites(loadedFavorites);
-            primaryFavorite = loadedFavorites[0];
-            if (primaryFavorite) {
-              hasInitiatedWeatherRef.current = true;
-            }
+            return;
+          }
+
+          const loadedFavorites = favResult.data.favorites;
+          setFavorites(loadedFavorites);
+
+          const primaryFavorite = loadedFavorites[0];
+          if (primaryFavorite && !hasInitiatedWeatherRef.current) {
+            void loadInitialWeather(
+              {
+                lat: primaryFavorite.location.lat,
+                lon: primaryFavorite.location.lon,
+                source: 'favorite',
+                name: primaryFavorite.location.name,
+                state: primaryFavorite.location.state,
+                country: primaryFavorite.location.country,
+              },
+              localeWeatherDict.weatherLoadError,
+            );
           }
         } catch {
           if (active) {
@@ -200,50 +412,56 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
             setIsLoadingFavorites(false);
           }
         }
+      })();
 
-        setUser(currentUser);
-
-        if (primaryFavorite) {
-          const primaryParams: FetchWeatherParams = {
-            lat: primaryFavorite.location.lat,
-            lon: primaryFavorite.location.lon,
-            source: 'favorite',
-            name: primaryFavorite.location.name,
-            state: primaryFavorite.location.state,
-            country: primaryFavorite.location.country,
-          };
-          setLastLookup(primaryParams);
-          setIsLoadingWeather(true);
-          setWeatherError(null);
-          try {
-            const primaryWeather =
-              await fetchWeatherForLocation(primaryParams);
-            if (!active) {
+      const historyTask = (async () => {
+        try {
+          const historyResult = await fetchSearchHistory();
+          if (!active) {
+            return;
+          }
+          if (!historyResult.ok || !historyResult.data) {
+            if (historyResult.status === 401) {
+              router.replace('/login');
               return;
             }
-            if (!primaryWeather.ok || !primaryWeather.data) {
-              if (primaryWeather.status === 401) {
-                router.replace('/login');
-                return;
-              }
-              setWeatherError(localeWeatherDict.weatherLoadError);
-            } else {
-              setWeatherData(primaryWeather.data);
-            }
-          } catch {
-            if (active) {
-              setWeatherError(localeWeatherDict.weatherLoadError);
-            }
-          } finally {
-            if (active) {
-              setIsLoadingWeather(false);
-            }
+            setHistoryError(localeHistoryDict.loadError);
+            return;
+          }
+
+          setHistoryError(null);
+          loadedHistory = historyResult.data.entries;
+          setHistoryEntries(loadedHistory);
+        } catch {
+          if (active) {
+            setHistoryError(localeHistoryDict.loadError);
+          }
+        } finally {
+          if (active) {
+            setIsLoadingHistory(false);
           }
         }
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
+      })();
+
+      await Promise.all([favoritesTask, historyTask]);
+
+      if (!active) {
+        return;
+      }
+
+      if (!hasInitiatedWeatherRef.current && loadedHistory.length > 0) {
+        const latest = loadedHistory[0].location;
+        void loadInitialWeather(
+          {
+            lat: latest.lat,
+            lon: latest.lon,
+            source: 'favorite',
+            name: latest.name,
+            state: latest.state,
+            country: latest.country,
+          },
+          localeWeatherDict.weatherLoadError,
+        );
       }
     }
 
@@ -304,65 +522,6 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     },
     [handleSessionExpired, refreshHistory, weatherDict.weatherLoadError],
   );
-
-  React.useEffect(() => {
-    if (!user) {
-      return;
-    }
-
-    let active = true;
-
-    async function loadInitialHistory() {
-      setIsLoadingHistory(true);
-      try {
-        const result = await fetchSearchHistory();
-        if (!active) {
-          return;
-        }
-        if (!result.ok || !result.data) {
-          if (result.status === 401) {
-            handleSessionExpired();
-            return;
-          }
-          setHistoryError(historyDict.loadError);
-          return;
-        }
-
-        setHistoryError(null);
-        setHistoryEntries(result.data.entries);
-
-        if (
-          !hasInitiatedWeatherRef.current &&
-          result.data.entries.length > 0
-        ) {
-          const latest = result.data.entries[0].location;
-          void loadWeather({
-            lat: latest.lat,
-            lon: latest.lon,
-            source: 'favorite',
-            name: latest.name,
-            state: latest.state,
-            country: latest.country,
-          });
-        }
-      } catch {
-        if (active) {
-          setHistoryError(historyDict.loadError);
-        }
-      } finally {
-        if (active) {
-          setIsLoadingHistory(false);
-        }
-      }
-    }
-
-    void loadInitialHistory();
-    return () => {
-      active = false;
-    };
-    // Run once when the authenticated user session becomes available
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
 
   function handleSelectHistoryEntry(entry: SearchEntryItem) {
     void loadWeather({
@@ -468,6 +627,11 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
 
     try {
       if (isActiveLocationFavorite) {
+        const removedIndex = favorites.findIndex(
+          (item) => item.locationId === targetLocationId,
+        );
+        const removedItem = removedIndex >= 0 ? favorites[removedIndex] : null;
+
         const result = await removeFavoriteLocation(targetLocationId);
         if (!result.ok) {
           if (result.status === 401) {
@@ -482,6 +646,9 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
             .filter((item) => item.locationId !== targetLocationId)
             .map((item, idx) => ({ ...item, position: idx })),
         );
+        if (removedItem) {
+          scheduleUndoFavorite(removedItem, removedIndex === 0);
+        }
       } else {
         const result = await addFavoriteLocation(targetLocationId);
         if (!result.ok || !result.data) {
@@ -514,6 +681,12 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     if (isMutatingFavorites) {
       return;
     }
+
+    const removedIndex = favorites.findIndex(
+      (item) => item.locationId === locationId,
+    );
+    const removedItem = removedIndex >= 0 ? favorites[removedIndex] : null;
+
     setFavoritesError(null);
     setIsMutatingFavorites(true);
 
@@ -533,10 +706,71 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
           .filter((item) => item.locationId !== locationId)
           .map((item, idx) => ({ ...item, position: idx })),
       );
+      if (removedItem) {
+        scheduleUndoFavorite(removedItem, removedIndex === 0);
+      }
     } catch {
       setFavoritesError(weatherDict.favoriteActionError);
     } finally {
       setIsMutatingFavorites(false);
+    }
+  }
+
+  async function handleUndoRemoveFavorite() {
+    if (!undoFavorite || isRestoringFavorite || isMutatingFavorites) {
+      return;
+    }
+
+    const target = undoFavorite;
+    clearUndoTimer();
+    setIsRestoringFavorite(true);
+    setFavoritesError(null);
+
+    try {
+      const result = await addFavoriteLocation(target.favorite.locationId);
+      if (!result.ok || !result.data) {
+        if (result.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        setFavoritesError(weatherDict.favoriteRestoredError);
+        setUndoFavorite(null);
+        return;
+      }
+
+      const restored = result.data.favorite;
+
+      if (target.wasPrimary) {
+        const nextIds = [
+          restored.id,
+          ...favorites
+            .filter((item) => item.id !== restored.id)
+            .map((item) => item.id),
+        ];
+        const reorderResult = await reorderFavoriteLocations(nextIds);
+        if (reorderResult.ok && reorderResult.data) {
+          setFavorites(reorderResult.data.favorites);
+        } else {
+          setFavorites((prev) =>
+            [restored, ...prev.filter((item) => item.id !== restored.id)].map(
+              (item, idx) => ({ ...item, position: idx }),
+            ),
+          );
+        }
+      } else {
+        setFavorites((prev) =>
+          [...prev.filter((item) => item.id !== restored.id), restored].sort(
+            (a, b) => a.position - b.position,
+          ),
+        );
+      }
+
+      setUndoFavorite(null);
+    } catch {
+      setFavoritesError(weatherDict.favoriteRestoredError);
+      setUndoFavorite(null);
+    } finally {
+      setIsRestoringFavorite(false);
     }
   }
 
@@ -644,27 +878,33 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
   }
 
   async function handlePreferenceUpdate(patch: UpdateUserPreferencesInput) {
-    if (!user || isSavingPreference) {
+    const patchKeys = Object.keys(patch) as Array<
+      keyof UpdateUserPreferencesInput
+    >;
+    if (!user || patchKeys.length === 0) {
       return;
     }
 
-    const previousUser = user;
-    const optimisticUser: AuthUser = {
-      ...user,
-      ...patch,
-    };
+    if (patchKeys.some((key) => savingKeys[key])) {
+      return;
+    }
+
+    const previousTemperatureUnit = user.temperatureUnit;
+    const previousLanguage = user.language;
+    const previousTheme = user.theme;
 
     const hasChanged =
-      optimisticUser.temperatureUnit !== previousUser.temperatureUnit ||
-      optimisticUser.language !== previousUser.language ||
-      optimisticUser.theme !== previousUser.theme;
+      (patch.temperatureUnit !== undefined &&
+        patch.temperatureUnit !== previousTemperatureUnit) ||
+      (patch.language !== undefined && patch.language !== previousLanguage) ||
+      (patch.theme !== undefined && patch.theme !== previousTheme);
 
     if (!hasChanged) {
       return;
     }
 
     setPreferenceError(null);
-    setUser(optimisticUser);
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
 
     if (patch.language) {
       const nextLocale = userLanguageToLocale(patch.language);
@@ -676,19 +916,44 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       applyThemePreference(patch.theme);
     }
 
-    setIsSavingPreference(true);
+    setSavingKeys((prev) => {
+      const next = { ...prev };
+      for (const key of patchKeys) {
+        next[key] = true;
+      }
+      return next;
+    });
+
+    const revertPatchedFields = () => {
+      setUser((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        return {
+          ...prev,
+          ...(patch.temperatureUnit !== undefined
+            ? { temperatureUnit: previousTemperatureUnit }
+            : {}),
+          ...(patch.language !== undefined
+            ? { language: previousLanguage }
+            : {}),
+          ...(patch.theme !== undefined ? { theme: previousTheme } : {}),
+        };
+      });
+      if (patch.language) {
+        const prevLocale = userLanguageToLocale(previousLanguage);
+        setDict(getAuthDictionary(prevLocale));
+        syncLanguageCookie(prevLocale);
+      }
+      if (patch.theme) {
+        applyThemePreference(previousTheme);
+      }
+    };
+
     try {
       const result = await updateUserPreferences(patch);
       if (!result.ok || !result.data) {
-        setUser(previousUser);
-        if (patch.language) {
-          const prevLocale = userLanguageToLocale(previousUser.language);
-          setDict(getAuthDictionary(prevLocale));
-          syncLanguageCookie(prevLocale);
-        }
-        if (patch.theme) {
-          applyThemePreference(previousUser.theme);
-        }
+        revertPatchedFields();
         if (result.status === 401) {
           router.replace('/login');
           return;
@@ -698,13 +963,26 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       }
 
       const persistedUser = result.data.user;
-      setUser(persistedUser);
-      const persistedLocale = userLanguageToLocale(persistedUser.language);
-      setDict(getAuthDictionary(persistedLocale));
-      syncLanguageCookie(persistedLocale);
-      applyThemePreference(persistedUser.theme);
+      setUser((prev) => {
+        if (!prev) {
+          return persistedUser;
+        }
+        return {
+          ...prev,
+          ...(patch.temperatureUnit !== undefined
+            ? { temperatureUnit: persistedUser.temperatureUnit }
+            : {}),
+          ...(patch.language !== undefined
+            ? { language: persistedUser.language }
+            : {}),
+          ...(patch.theme !== undefined ? { theme: persistedUser.theme } : {}),
+        };
+      });
 
       if (patch.language) {
+        const persistedLocale = userLanguageToLocale(persistedUser.language);
+        setDict(getAuthDictionary(persistedLocale));
+        syncLanguageCookie(persistedLocale);
         router.refresh();
         if (lastLookup) {
           void loadWeather({
@@ -713,19 +991,21 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
           });
         }
       }
-    } catch {
-      setUser(previousUser);
-      if (patch.language) {
-        const prevLocale = userLanguageToLocale(previousUser.language);
-        setDict(getAuthDictionary(prevLocale));
-        syncLanguageCookie(prevLocale);
-      }
+
       if (patch.theme) {
-        applyThemePreference(previousUser.theme);
+        applyThemePreference(persistedUser.theme);
       }
+    } catch {
+      revertPatchedFields();
       setPreferenceError(dict.dashboard.preferencesSaveError);
     } finally {
-      setIsSavingPreference(false);
+      setSavingKeys((prev) => {
+        const next = { ...prev };
+        for (const key of patchKeys) {
+          delete next[key];
+        }
+        return next;
+      });
     }
   }
 
@@ -733,6 +1013,7 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     if (isLoggingOut) {
       return;
     }
+    setIsMobileMenuOpen(false);
     setIsLoggingOut(true);
     try {
       await logoutUser();
@@ -740,6 +1021,10 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
       router.replace('/login');
       router.refresh();
     }
+  }
+
+  function handleFocusSearch() {
+    searchInputRef.current?.focus();
   }
 
   if (isLoading || !user) {
@@ -756,13 +1041,26 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
     );
   }
 
+  const showDedicatedWeatherError =
+    Boolean(weatherError) && !weatherData && !isLoadingWeather;
+
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b border-border/70 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        {dict.dashboard.skipToContent}
+      </a>
+
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-md"
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
+            href="/"
+            className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg text-base font-semibold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/30">
               <CloudSun className="h-5 w-5" aria-hidden="true" />
@@ -770,12 +1068,12 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
             <span>{dict.brand}</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <div className="hidden items-center gap-3 lg:flex">
             <PreferenceControls
               temperatureUnit={user.temperatureUnit}
               language={user.language}
               theme={user.theme}
-              isSaving={isSavingPreference}
+              savingKeys={savingKeys}
               dict={dict.dashboard}
               onChangeTemperatureUnit={(temperatureUnit) =>
                 void handlePreferenceUpdate({ temperatureUnit })
@@ -786,13 +1084,17 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
               onChangeTheme={(theme) => void handlePreferenceUpdate({ theme })}
             />
 
-            <div className="hidden items-center gap-2 rounded-lg border border-border/70 bg-secondary/50 px-3 py-1.5 text-xs lg:flex">
+            <div
+              className="flex max-w-44 items-center gap-2 rounded-lg border border-border/70 bg-secondary/50 px-3 py-1.5 text-xs"
+              title={`${user.name} · ${user.email}`}
+            >
               <UserIcon
-                className="h-3.5 w-3.5 text-primary"
+                className="h-3.5 w-3.5 shrink-0 text-primary"
                 aria-hidden="true"
               />
-              <span className="font-medium text-foreground">{user.name}</span>
-              <span className="text-muted-foreground">· {user.email}</span>
+              <span className="truncate font-medium text-foreground">
+                {user.name}
+              </span>
             </div>
 
             <Button
@@ -801,6 +1103,7 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
               size="sm"
               onClick={handleLogout}
               disabled={isLoggingOut}
+              className="shrink-0"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -810,29 +1113,111 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
               </span>
             </Button>
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="dashboard-mobile-menu"
+            aria-label={
+              isMobileMenuOpen
+                ? dict.dashboard.closeMenu
+                : dict.dashboard.openMenu
+            }
+            className="min-h-11 min-w-11 shrink-0 p-0 lg:hidden"
+          >
+            {isMobileMenuOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
+          </Button>
         </div>
+
+        {isMobileMenuOpen ? (
+          <div
+            id="dashboard-mobile-menu"
+            className="border-t border-border/70 bg-background/95 px-4 py-4 shadow-md sm:px-6 lg:hidden"
+          >
+            <div className="mx-auto flex max-w-6xl flex-col gap-4">
+              <div className="flex items-center gap-2.5 rounded-lg border border-border/70 bg-secondary/50 px-3 py-2 text-xs">
+                <UserIcon
+                  className="h-4 w-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-muted-foreground">{user.email}</p>
+                </div>
+              </div>
+
+              <PreferenceControls
+                temperatureUnit={user.temperatureUnit}
+                language={user.language}
+                theme={user.theme}
+                savingKeys={savingKeys}
+                dict={dict.dashboard}
+                onChangeTemperatureUnit={(temperatureUnit) =>
+                  void handlePreferenceUpdate({ temperatureUnit })
+                }
+                onChangeLanguage={(language) =>
+                  void handlePreferenceUpdate({ language })
+                }
+                onChangeTheme={(theme) =>
+                  void handlePreferenceUpdate({ theme })
+                }
+              />
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="min-h-11 w-full justify-center gap-2"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {isLoggingOut
+                    ? dict.dashboard.loggingOut
+                    : dict.dashboard.logout}
+                </span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <main
+        id="main-content"
+        className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6"
+      >
+        <h1 className="sr-only">
+          {dict.dashboard.welcomeBack}, {user.name}
+        </h1>
+
         {preferenceError ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-300"
+            className="flex items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-700 dark:text-red-300"
           >
-            {preferenceError}
+            <span>{preferenceError}</span>
+            <button
+              type="button"
+              onClick={() => setPreferenceError(null)}
+              aria-label={weatherDict.dismiss}
+              title={weatherDict.dismiss}
+              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-current transition-colors hover:bg-red-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         ) : null}
 
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {dict.dashboard.welcomeBack}, {user.name}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {dict.dashboard.signedInAs} {user.email}
-            </p>
-          </div>
-
+        <div className="space-y-3">
           <LocationSearchBar
             dict={weatherDict}
             isLocating={isLocating}
@@ -840,6 +1225,7 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
             onSelectSuggestion={handleSelectSuggestion}
             onUseMyLocation={handleUseMyLocation}
             onSessionExpired={handleSessionExpired}
+            inputRef={searchInputRef}
           />
 
           <RecentSearchesPanel
@@ -857,59 +1243,116 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
           />
         </div>
 
-        {weatherError ? (
+        {weatherError && !showDedicatedWeatherError ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300"
           >
-            {weatherError}
+            <span className="min-w-0 flex-1">{weatherError}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {lastLookup ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadWeather(lastLookup)}
+                  disabled={isLoadingWeather}
+                  className="h-8 gap-1.5 border-red-500/40 bg-background/80 text-xs text-foreground hover:bg-background"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{weatherDict.retry}</span>
+                </Button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setWeatherError(null)}
+                aria-label={weatherDict.dismiss}
+                title={weatherDict.dismiss}
+                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md text-current transition-colors hover:bg-red-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         ) : null}
 
         {favoritesError ? (
           <div
             role="alert"
-            className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300"
+            className="flex items-center justify-between gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300"
           >
-            {favoritesError}
+            <span className="min-w-0 flex-1">{favoritesError}</span>
+            <button
+              type="button"
+              onClick={() => setFavoritesError(null)}
+              aria-label={weatherDict.dismiss}
+              title={weatherDict.dismiss}
+              className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-current transition-colors hover:bg-red-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         ) : null}
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="min-w-0 space-y-6">
             {isLoadingWeather && !weatherData ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-card/70 py-16">
-                <Loader2
-                  className="h-7 w-7 animate-spin text-primary"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-muted-foreground">
-                  {weatherDict.loadingWeather}
-                </p>
-              </div>
-            ) : weatherData ? (
-              <div className="relative">
-                {isLoadingWeather ? (
-                  <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                    <span>{weatherDict.loadingWeather}</span>
+              <WeatherLoadingSkeleton label={weatherDict.loadingWeather} />
+            ) : showDedicatedWeatherError ? (
+              <Card
+                role="alert"
+                className="border-red-500/35 bg-card/90 text-center"
+              >
+                <CardHeader className="items-center">
+                  <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-500/10 text-red-600 ring-1 ring-red-500/25 dark:text-red-300">
+                    <AlertCircle className="h-6 w-6" aria-hidden="true" />
                   </div>
-                ) : null}
-                <WeatherPanel
-                  data={weatherData}
-                  temperatureUnit={user.temperatureUnit}
-                  locale={activeLocale}
-                  dict={weatherDict}
-                  isFavorite={isActiveLocationFavorite}
-                  isTogglingFavorite={isMutatingFavorites}
-                  onToggleFavorite={() => void handleToggleFavorite()}
-                />
-              </div>
+                  <CardTitle className="font-display text-lg">
+                    {weatherDict.weatherErrorTitle}
+                  </CardTitle>
+                  <CardDescription className="max-w-md text-sm">
+                    {weatherError}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-wrap items-center justify-center gap-3 pb-7">
+                  {lastLookup ? (
+                    <Button
+                      type="button"
+                      onClick={() => void loadWeather(lastLookup)}
+                      className="gap-2"
+                    >
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      <span>{weatherDict.retry}</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleFocusSearch}
+                    className="gap-2"
+                  >
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                    <span>{weatherDict.searchLocationCta}</span>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : weatherData ? (
+              <WeatherPanel
+                data={weatherData}
+                temperatureUnit={user.temperatureUnit}
+                locale={activeLocale}
+                dict={weatherDict}
+                isFavorite={isActiveLocationFavorite}
+                isTogglingFavorite={isMutatingFavorites}
+                isLoading={isLoadingWeather}
+                onToggleFavorite={() => void handleToggleFavorite()}
+              />
             ) : (
               <EmptyWeatherState
                 dict={weatherDict}
                 isLocating={isLocating}
                 onUseMyLocation={handleUseMyLocation}
+                onFocusSearch={handleFocusSearch}
               />
             )}
           </div>
@@ -931,6 +1374,50 @@ export function DashboardShell({ dict: initialDict }: DashboardShellProps) {
           </aside>
         </div>
       </main>
+
+      {undoFavorite ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 right-4 z-40 flex max-w-sm items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-card-foreground shadow-lg"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">
+              {weatherDict.favoriteRemovedToast}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {formatLocationLabel(undoFavorite.favorite.location)}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleUndoRemoveFavorite()}
+            disabled={isRestoringFavorite || isMutatingFavorites}
+            className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+          >
+            {isRestoringFavorite ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{weatherDict.undo}</span>
+          </Button>
+          <button
+            type="button"
+            onClick={() => {
+              clearUndoTimer();
+              setUndoFavorite(null);
+            }}
+            aria-label={weatherDict.dismiss}
+            title={weatherDict.dismiss}
+            className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

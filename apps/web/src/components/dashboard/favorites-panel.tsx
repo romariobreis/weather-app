@@ -59,9 +59,11 @@ export function FavoritesPanel({
               fill="currentColor"
               aria-hidden="true"
             />
-            <CardTitle className="text-base">{dict.favoritesTitle}</CardTitle>
+            <CardTitle className="font-display text-base">
+              {dict.favoritesTitle}
+            </CardTitle>
           </div>
-          <Badge variant="secondary" className="font-mono text-xs">
+          <Badge variant="secondary" className="font-mono tabular-nums text-xs">
             {favorites.length}/{MAX_FAVORITE_LOCATIONS}
           </Badge>
         </div>
@@ -88,6 +90,7 @@ export function FavoritesPanel({
             {favorites.map((favorite, index) => {
               const isPrimary = index === 0;
               const isActive = favorite.locationId === activeLocationId;
+              const label = formatLocationLabel(favorite.location);
 
               return (
                 <li
@@ -103,7 +106,7 @@ export function FavoritesPanel({
                     <button
                       type="button"
                       onClick={() => onSelectFavorite(favorite)}
-                      className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                      className="min-w-0 flex-1 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <MapPin
@@ -111,19 +114,19 @@ export function FavoritesPanel({
                           aria-hidden="true"
                         />
                         <span className="truncate text-sm font-medium text-foreground">
-                          {formatLocationLabel(favorite.location)}
+                          {label}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         {isPrimary ? (
                           <Badge
                             variant="default"
-                            className="px-1.5 py-0 text-[10px] font-semibold"
+                            className="px-1.5 py-0.5 text-xs font-semibold"
                           >
                             {dict.primaryBadge}
                           </Badge>
                         ) : null}
-                        <span className="font-mono text-[11px] text-muted-foreground">
+                        <span className="font-mono tabular-nums text-xs text-muted-foreground">
                           {favorite.location.latKey.toFixed(2)},{' '}
                           {favorite.location.lonKey.toFixed(2)}
                         </span>
@@ -136,16 +139,16 @@ export function FavoritesPanel({
                       size="sm"
                       disabled={isMutating}
                       onClick={() => onRemoveFavorite(favorite.locationId)}
-                      aria-label={dict.removeFavorite}
-                      title={dict.removeFavorite}
-                      className="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:text-red-500"
+                      aria-label={`${dict.removeFavorite}: ${label}`}
+                      title={`${dict.removeFavorite}: ${label}`}
+                      className="min-h-9 min-w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   </div>
 
                   {favorites.length > 1 ? (
-                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-border/50 pt-2">
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/50 pt-2">
                       <div>
                         {!isPrimary ? (
                           <Button
@@ -154,21 +157,14 @@ export function FavoritesPanel({
                             size="sm"
                             disabled={isMutating}
                             onClick={() => onMakePrimary(favorite.id)}
-                            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-primary"
+                            aria-label={`${dict.makePrimary}: ${label}`}
+                            title={`${dict.makePrimary}: ${label}`}
+                            className="min-h-9 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
                           >
-                            <Star className="h-3 w-3" aria-hidden="true" />
+                            <Star className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{dict.makePrimary}</span>
                           </Button>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-primary">
-                            <Star
-                              className="h-3 w-3"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            />
-                            <span>{dict.primaryBadge}</span>
-                          </span>
-                        )}
+                        ) : null}
                       </div>
 
                       <div className="flex items-center gap-1">
@@ -178,11 +174,11 @@ export function FavoritesPanel({
                           size="sm"
                           disabled={isMutating || index === 0}
                           onClick={() => onMoveFavorite(favorite.id, 'up')}
-                          aria-label={dict.moveUp}
-                          title={dict.moveUp}
-                          className="h-6 w-6 p-0"
+                          aria-label={`${dict.moveUp}: ${label}`}
+                          title={`${dict.moveUp}: ${label}`}
+                          className="min-h-9 min-w-9 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8"
                         >
-                          <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
                         <Button
                           type="button"
@@ -192,11 +188,14 @@ export function FavoritesPanel({
                             isMutating || index === favorites.length - 1
                           }
                           onClick={() => onMoveFavorite(favorite.id, 'down')}
-                          aria-label={dict.moveDown}
-                          title={dict.moveDown}
-                          className="h-6 w-6 p-0"
+                          aria-label={`${dict.moveDown}: ${label}`}
+                          title={`${dict.moveDown}: ${label}`}
+                          className="min-h-9 min-w-9 p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8 sm:min-h-8 sm:min-w-8"
                         >
-                          <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                          <ArrowDown
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                         </Button>
                       </div>
                     </div>

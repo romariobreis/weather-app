@@ -82,18 +82,15 @@ export interface AuthDictionary {
     signedInAs: string;
     logout: string;
     loggingOut: string;
-    readyTitle: string;
-    readyDescription: string;
-    preferencesSummary: string;
-    unitLabel: string;
-    languagePreferenceLabel: string;
-    themeLabel: string;
     themeDark: string;
     themeLight: string;
     temperatureUnitAria: string;
     languageAria: string;
     themeAria: string;
     preferencesSaveError: string;
+    skipToContent: string;
+    openMenu: string;
+    closeMenu: string;
   };
 }
 
@@ -190,13 +187,6 @@ const ptBR: AuthDictionary = {
     signedInAs: 'Conectado como',
     logout: 'Sair',
     loggingOut: 'Saindo...',
-    readyTitle: 'Seu painel meteorológico está protegido e pronto',
-    readyDescription:
-      'Sua sessão está ativa. Em breve você poderá buscar locais, ver o clima atual e organizar seus locais favoritos aqui.',
-    preferencesSummary: 'Preferências atuais',
-    unitLabel: 'Temperatura',
-    languagePreferenceLabel: 'Idioma',
-    themeLabel: 'Tema',
     themeDark: 'Escuro',
     themeLight: 'Claro',
     temperatureUnitAria: 'Unidade de temperatura',
@@ -204,6 +194,9 @@ const ptBR: AuthDictionary = {
     themeAria: 'Tema da interface',
     preferencesSaveError:
       'Não foi possível salvar sua preferência. Tente novamente.',
+    skipToContent: 'Pular para o conteúdo principal',
+    openMenu: 'Abrir preferências e perfil',
+    closeMenu: 'Fechar menu',
   },
 };
 
@@ -297,19 +290,15 @@ const en: AuthDictionary = {
     signedInAs: 'Signed in as',
     logout: 'Log out',
     loggingOut: 'Logging out...',
-    readyTitle: 'Your weather dashboard is protected and ready',
-    readyDescription:
-      'Your session is active. Weather search, current conditions, 5-day forecast, and favorite locations will appear here.',
-    preferencesSummary: 'Current preferences',
-    unitLabel: 'Temperature',
-    languagePreferenceLabel: 'Language',
-    themeLabel: 'Theme',
     themeDark: 'Dark',
     themeLight: 'Light',
     temperatureUnitAria: 'Temperature unit',
     languageAria: 'Interface language',
     themeAria: 'Color theme',
     preferencesSaveError: 'Could not save your preference. Please try again.',
+    skipToContent: 'Skip to main content',
+    openMenu: 'Open preferences and profile',
+    closeMenu: 'Close menu',
   },
 };
 
