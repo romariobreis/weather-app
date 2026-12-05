@@ -56,6 +56,12 @@ export interface AuthDictionary {
     unitLabel: string;
     languagePreferenceLabel: string;
     themeLabel: string;
+    themeDark: string;
+    themeLight: string;
+    temperatureUnitAria: string;
+    languageAria: string;
+    themeAria: string;
+    preferencesSaveError: string;
   };
 }
 
@@ -118,6 +124,13 @@ const ptBR: AuthDictionary = {
     unitLabel: 'Temperatura',
     languagePreferenceLabel: 'Idioma',
     themeLabel: 'Tema',
+    themeDark: 'Escuro',
+    themeLight: 'Claro',
+    temperatureUnitAria: 'Unidade de temperatura',
+    languageAria: 'Idioma da interface',
+    themeAria: 'Tema da interface',
+    preferencesSaveError:
+      'Não foi possível salvar sua preferência. Tente novamente.',
   },
 };
 
@@ -180,6 +193,12 @@ const en: AuthDictionary = {
     unitLabel: 'Temperature',
     languagePreferenceLabel: 'Language',
     themeLabel: 'Theme',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    temperatureUnitAria: 'Temperature unit',
+    languageAria: 'Interface language',
+    themeAria: 'Color theme',
+    preferencesSaveError: 'Could not save your preference. Please try again.',
   },
 };
 

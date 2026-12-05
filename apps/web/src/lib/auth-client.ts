@@ -61,6 +61,44 @@ export async function logoutUser(): Promise<void> {
   });
 }
 
+export interface UpdateUserPreferencesInput {
+  temperatureUnit?: AuthUser['temperatureUnit'];
+  language?: AuthUser['language'];
+  theme?: AuthUser['theme'];
+}
+
+export async function updateUserPreferences(
+  input: UpdateUserPreferencesInput,
+): Promise<ApiResult<{ user: AuthUser }>> {
+  const sendRequest = () =>
+    fetch('/api/users/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(input),
+    });
+
+  let response = await sendRequest();
+
+  if (response.status === 401) {
+    const refreshResponse = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+    });
+
+    if (refreshResponse.ok) {
+      response = await sendRequest();
+    }
+  }
+
+  if (!response.ok) {
+    return { ok: false, status: response.status };
+  }
+
+  const data = (await response.json()) as { user: AuthUser };
+  return { ok: true, status: response.status, data };
+}
+
 export async function fetchCurrentUserWithRefresh(): Promise<AuthUser | null> {
   const meResponse = await fetch('/api/auth/me', {
     method: 'GET',

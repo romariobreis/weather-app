@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { User } from '../../../domain/entities/user.entity';
 import {
   CreateUserInput,
+  UpdateUserPreferencesInput,
   UserRepository,
 } from '../../../domain/ports/user.repository.port';
 import { toDomainUser } from './mappers/user.mapper';
@@ -28,6 +29,23 @@ export class PrismaUserRepository implements UserRepository {
         email: input.email,
         passwordHash: input.passwordHash,
         googleId: input.googleId ?? null,
+      },
+    });
+    return toDomainUser(record);
+  }
+
+  async updatePreferences(
+    userId: string,
+    input: UpdateUserPreferencesInput,
+  ): Promise<User> {
+    const record = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(input.temperatureUnit !== undefined
+          ? { temperatureUnit: input.temperatureUnit }
+          : {}),
+        ...(input.language !== undefined ? { language: input.language } : {}),
+        ...(input.theme !== undefined ? { theme: input.theme } : {}),
       },
     });
     return toDomainUser(record);

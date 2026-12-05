@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getLandingDictionary } from '@/lib/i18n/dictionaries';
 import { getRequestLocale } from '@/lib/i18n/server';
+import { getRequestTheme } from '@/lib/theme-server';
 import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,10 +19,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getRequestLocale();
+  const [locale, theme] = await Promise.all([
+    getRequestLocale(),
+    getRequestTheme(),
+  ]);
 
   return (
-    <html lang={locale} className="dark">
+    <html lang={locale} className={theme} data-theme={theme}>
       <body className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-foreground">
         {children}
       </body>

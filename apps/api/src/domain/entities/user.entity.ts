@@ -1,6 +1,11 @@
-export type TemperatureUnit = 'CELSIUS' | 'FAHRENHEIT';
-export type Language = 'PT_BR' | 'EN';
-export type Theme = 'DARK' | 'LIGHT';
+export const TEMPERATURE_UNITS = ['CELSIUS', 'FAHRENHEIT'] as const;
+export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
+
+export const LANGUAGES = ['PT_BR', 'EN'] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+export const THEMES = ['DARK', 'LIGHT'] as const;
+export type Theme = (typeof THEMES)[number];
 
 export interface UserProps {
   id: string;
