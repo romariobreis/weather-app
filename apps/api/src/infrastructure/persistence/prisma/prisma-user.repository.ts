@@ -32,4 +32,14 @@ export class PrismaUserRepository implements UserRepository {
     });
     return toDomainUser(record);
   }
+
+  async updatePasswordHash(
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+  }
 }

@@ -44,6 +44,35 @@ export interface AuthDictionary {
     invalidCredentialsError: string;
     genericError: string;
   };
+  forgotPassword: {
+    title: string;
+    subtitle: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    submit: string;
+    submitting: string;
+    successTitle: string;
+    successDescription: string;
+    backToLogin: string;
+    genericError: string;
+  };
+  resetPassword: {
+    title: string;
+    subtitle: string;
+    passwordLabel: string;
+    passwordPlaceholder: string;
+    submit: string;
+    submitting: string;
+    successTitle: string;
+    successDescription: string;
+    goToLogin: string;
+    missingTokenTitle: string;
+    missingTokenDescription: string;
+    invalidOrExpiredError: string;
+    requestNewLink: string;
+    genericError: string;
+    backToLogin: string;
+  };
   dashboard: {
     checkingSession: string;
     welcomeBack: string;
@@ -104,6 +133,43 @@ const ptBR: AuthDictionary = {
     createAccountLink: 'Criar conta gratuita',
     invalidCredentialsError: 'E-mail ou senha inválidos.',
     genericError: 'Não foi possível entrar. Tente novamente.',
+  },
+  forgotPassword: {
+    title: 'Recuperar senha',
+    subtitle:
+      'Informe seu e-mail para receber um link de redefinição válido por 1 hora. Também funciona para contas criadas com o Google.',
+    emailLabel: 'E-mail',
+    emailPlaceholder: 'voce@exemplo.com',
+    submit: 'Enviar link de recuperação',
+    submitting: 'Enviando...',
+    successTitle: 'Verifique seu e-mail',
+    successDescription:
+      'Se existir uma conta associada a este e-mail, enviamos um link de uso único para redefinir sua senha. O link expira em 1 hora.',
+    backToLogin: 'Voltar para o login',
+    genericError:
+      'Não foi possível processar sua solicitação. Verifique o e-mail e tente novamente.',
+  },
+  resetPassword: {
+    title: 'Definir nova senha',
+    subtitle:
+      'Escolha uma nova senha forte para acessar sua conta do Weather App.',
+    passwordLabel: 'Nova senha',
+    passwordPlaceholder: 'Crie uma nova senha forte',
+    submit: 'Redefinir senha',
+    submitting: 'Salvando...',
+    successTitle: 'Senha atualizada com sucesso',
+    successDescription:
+      'Sua senha foi redefinida e sessões anteriores foram revogadas. Agora você já pode entrar com sua nova senha.',
+    goToLogin: 'Ir para o login',
+    missingTokenTitle: 'Link de redefinição inválido',
+    missingTokenDescription:
+      'Este link está incompleto ou ausente. Solicite um novo link de recuperação para continuar.',
+    invalidOrExpiredError:
+      'Este link de redefinição é inválido, já foi utilizado ou expirou (limite de 1 hora).',
+    requestNewLink: 'Solicitar novo link',
+    genericError:
+      'Não foi possível redefinir sua senha. Tente novamente em instantes.',
+    backToLogin: 'Voltar para o login',
   },
   dashboard: {
     checkingSession: 'Verificando sua sessão...',
@@ -166,6 +232,41 @@ const en: AuthDictionary = {
     createAccountLink: 'Create free account',
     invalidCredentialsError: 'Invalid email or password.',
     genericError: 'Could not sign in. Please try again.',
+  },
+  forgotPassword: {
+    title: 'Reset your password',
+    subtitle:
+      'Enter your email to receive a password reset link valid for 1 hour. Also works for Google-only accounts.',
+    emailLabel: 'Email',
+    emailPlaceholder: 'you@example.com',
+    submit: 'Send reset link',
+    submitting: 'Sending...',
+    successTitle: 'Check your email',
+    successDescription:
+      'If an account exists for that email address, we have sent a single-use password reset link. The link expires in 1 hour.',
+    backToLogin: 'Back to sign in',
+    genericError:
+      'Could not process your request. Please check your email and try again.',
+  },
+  resetPassword: {
+    title: 'Set a new password',
+    subtitle: 'Choose a new strong password for your Weather App account.',
+    passwordLabel: 'New password',
+    passwordPlaceholder: 'Create a strong new password',
+    submit: 'Reset password',
+    submitting: 'Saving...',
+    successTitle: 'Password updated',
+    successDescription:
+      'Your password has been reset and previous sessions have been revoked. You can now sign in with your new password.',
+    goToLogin: 'Sign in now',
+    missingTokenTitle: 'Invalid reset link',
+    missingTokenDescription:
+      'This password reset link is missing a token or is malformed. Request a fresh link to continue.',
+    invalidOrExpiredError:
+      'This password reset link is invalid, has already been used, or has expired (1-hour limit).',
+    requestNewLink: 'Request a new reset link',
+    genericError: 'Could not reset your password. Please try again.',
+    backToLogin: 'Back to sign in',
   },
   dashboard: {
     checkingSession: 'Checking your session...',

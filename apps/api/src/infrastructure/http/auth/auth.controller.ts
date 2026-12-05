@@ -18,10 +18,13 @@ import { LoginUserUseCase } from '../../../application/use-cases/login-user.use-
 import { LogoutUserUseCase } from '../../../application/use-cases/logout-user.use-case';
 import { RefreshSessionUseCase } from '../../../application/use-cases/refresh-session.use-case';
 import { RegisterUserUseCase } from '../../../application/use-cases/register-user.use-case';
+import { RequestPasswordResetUseCase } from '../../../application/use-cases/request-password-reset.use-case';
+import { ResetPasswordUseCase } from '../../../application/use-cases/reset-password.use-case';
 import {
   EmailAlreadyInUseError,
   InvalidCredentialsError,
   InvalidEmailError,
+  InvalidPasswordResetTokenError,
   InvalidRefreshSessionError,
   UserNotFoundError,
   WeakPasswordError,
@@ -34,8 +37,10 @@ import {
   setRefreshTokenCookie,
 } from './auth-cookie.helper';
 import { CurrentUser } from './current-user.decorator';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { toUserResponse, UserResponseDto } from './user-response.mapper';
 
@@ -47,6 +52,8 @@ export class AuthController {
     private readonly refreshSessionUseCase: RefreshSessionUseCase,
     private readonly logoutUserUseCase: LogoutUserUseCase,
     private readonly getCurrentUserUseCase: GetCurrentUserUseCase,
+    private readonly requestPasswordResetUseCase: RequestPasswordResetUseCase,
+    private readonly resetPasswordUseCase: ResetPasswordUseCase,
   ) {}
 
   @Post('register')
@@ -166,6 +173,51 @@ export class AuthController {
     clearAuthCookies(res);
 
     return { ok: true };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    try {
+      await this.requestPasswordResetUseCase.execute({ email: dto.email });
+    } catch (error) {
+      if (error instanceof InvalidEmailError) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+
+    return {
+      message:
+        'If an account with that email exists, a password reset link has been sent.',
+    };
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+  ): Promise<{ message: string }> {
+    try {
+      await this.resetPasswordUseCase.execute({
+        token: dto.token,
+        password: dto.password,
+      });
+    } catch (error) {
+      if (
+        error instanceof WeakPasswordError ||
+        error instanceof InvalidPasswordResetTokenError
+      ) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+
+    return {
+      message: 'Password has been reset successfully.',
+    };
   }
 
   @Get('me')
