@@ -138,7 +138,7 @@ export function FavoritesPanel({
                       onClick={() => onRemoveFavorite(favorite.locationId)}
                       aria-label={dict.removeFavorite}
                       title={dict.removeFavorite}
-                      className="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+                      className="h-7 w-7 shrink-0 p-0 text-muted-foreground hover:text-red-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
@@ -159,7 +159,16 @@ export function FavoritesPanel({
                             <Star className="h-3 w-3" aria-hidden="true" />
                             <span>{dict.makePrimary}</span>
                           </Button>
-                        ) : null}
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-primary">
+                            <Star
+                              className="h-3 w-3"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            />
+                            <span>{dict.primaryBadge}</span>
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1">

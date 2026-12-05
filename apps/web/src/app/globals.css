@@ -15,10 +15,12 @@
     --secondary: 214 32% 93%;
     --secondary-foreground: 222 47% 11%;
     --muted: 214 32% 93%;
-    --muted-foreground: 215 16% 42%;
+    --muted-foreground: 215 20% 34%;
     --accent: 210 40% 90%;
     --accent-foreground: 222 47% 11%;
-    --border: 214 28% 84%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214 25% 80%;
     --ring: 204 94% 42%;
     --radius: 0.75rem;
   }
@@ -37,6 +39,8 @@
     --muted-foreground: 215 20% 68%;
     --accent: 217 33% 19%;
     --accent-foreground: 210 40% 98%;
+    --destructive: 0 63% 55%;
+    --destructive-foreground: 210 40% 98%;
     --border: 217 30% 20%;
     --ring: 199 89% 58%;
   }

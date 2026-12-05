@@ -135,14 +135,14 @@ export function WeatherPanel({
         <CardContent className="space-y-6">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500/85 to-blue-600/85 shadow-sm ring-1 ring-sky-600/20 dark:from-primary/15 dark:to-primary/5 dark:shadow-none dark:ring-primary/20">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`https://openweathermap.org/img/wn/${currentWeather.conditionIcon}@2x.png`}
                   alt={currentWeather.conditionDescription}
                   width={72}
                   height={72}
-                  className="h-16 w-16"
+                  className="h-16 w-16 drop-shadow-[0_2px_4px_rgba(15,23,42,0.35)]"
                 />
               </div>
               <div>
@@ -276,14 +276,16 @@ export function WeatherPanel({
                     </div>
 
                     <div className="flex w-full min-w-0 items-center gap-2.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`https://openweathermap.org/img/wn/${day.conditionIcon}@2x.png`}
-                        alt={day.conditionDescription}
-                        width={40}
-                        height={40}
-                        className="h-10 w-10 shrink-0"
-                      />
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/85 to-blue-600/85 shadow-sm ring-1 ring-sky-600/20 dark:from-primary/15 dark:to-primary/5 dark:shadow-none dark:ring-primary/20">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`https://openweathermap.org/img/wn/${day.conditionIcon}@2x.png`}
+                          alt={day.conditionDescription}
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 drop-shadow-[0_1px_2px_rgba(15,23,42,0.35)]"
+                        />
+                      </div>
                       <div className="flex min-w-0 flex-col leading-tight">
                         <span className="whitespace-nowrap text-base font-bold text-foreground">
                           {formatTemperature(day.maxTempC, temperatureUnit)}
@@ -316,13 +318,13 @@ export function WeatherPanel({
                     {activeDay.shortDateLabel})
                   </h3>
                 </div>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                   {activeDay.intervals.map((interval) => (
                     <div
                       key={interval.timestamp}
-                      className="flex flex-col gap-2 rounded-lg border border-border/60 bg-background/70 p-3 text-xs"
+                      className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border/70 bg-background/85 p-3 text-xs"
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">
                           {interval.localTimeLabel}
                         </span>
@@ -333,30 +335,32 @@ export function WeatherPanel({
                           )}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`https://openweathermap.org/img/wn/${interval.conditionIcon}.png`}
-                          alt={interval.conditionDescription}
-                          width={32}
-                          height={32}
-                          className="h-8 w-8"
-                        />
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500/85 to-blue-600/85 shadow-sm ring-1 ring-sky-600/20 dark:from-primary/15 dark:to-primary/5 dark:shadow-none dark:ring-primary/20">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`https://openweathermap.org/img/wn/${interval.conditionIcon}.png`}
+                            alt={interval.conditionDescription}
+                            width={32}
+                            height={32}
+                            className="h-8 w-8 drop-shadow-[0_1px_2px_rgba(15,23,42,0.35)]"
+                          />
+                        </div>
                         <span className="line-clamp-2 text-muted-foreground">
                           {capitalize(interval.conditionDescription)}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between border-t border-border/50 pt-2 text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <Umbrella className="h-3 w-3" aria-hidden="true" />
+                      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-border/60 pt-2 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          <Umbrella className="h-3 w-3 shrink-0" aria-hidden="true" />
                           {Math.round(interval.pop * 100)}%
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Droplets className="h-3 w-3" aria-hidden="true" />
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          <Droplets className="h-3 w-3 shrink-0" aria-hidden="true" />
                           {interval.humidity}%
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Wind className="h-3 w-3" aria-hidden="true" />
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          <Wind className="h-3 w-3 shrink-0" aria-hidden="true" />
                           {formatWindSpeedKmh(interval.windSpeedMs)}
                         </span>
                       </div>
