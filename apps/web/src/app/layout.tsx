@@ -25,8 +25,16 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang={locale} className={theme} data-theme={theme}>
-      <body className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-foreground">
+    <html
+      lang={locale}
+      className={theme}
+      data-theme={theme}
+      suppressHydrationWarning
+    >
+      <body
+        className="min-h-screen bg-background text-foreground selection:bg-primary/30 selection:text-foreground"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>
